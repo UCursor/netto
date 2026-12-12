@@ -620,7 +620,7 @@
 @@ -233,6 +233,7 @@ void RegisterBrowserUserPrefs(user_prefs
      registry->RegisterIntegerPref(prefs::kHeliumSchemaVersion, 0);
      registry->RegisterBooleanPref(prefs::kHeliumDisableSchemaAlerts, false);
-     registry->RegisterBooleanPref(prefs::kHeliumServicesEnabled, true);
+     registry->RegisterBooleanPref(prefs::kHeliumServicesEnabled, false);
 +    registry->RegisterBooleanPref(prefs::kHeliumBangsEnabled, true);
      registry->RegisterBooleanPref(prefs::kHeliumExtProxyEnabled, true);
      registry->RegisterStringPref(prefs::kHeliumServicesOrigin, "");

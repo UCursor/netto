@@ -25,7 +25,7 @@ def main() -> int:
         rel_from_grd = os.path.relpath(path, out_grd.parent).replace("\\", "/")
         res_id = make_id(rel)
         includes.append(
-            f'      <include name="{res_id}" file="{rel_from_grd}" resource_path="{rel}" use_base_dir="false" type="BINDATA" />'
+            f'      <include name="{res_id}" file="{rel_from_grd}" resource_path="{rel}" type="BINDATA" />'
         )
 
     xml = "\n".join([
