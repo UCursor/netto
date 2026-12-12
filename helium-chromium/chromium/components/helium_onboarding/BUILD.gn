@@ -1,0 +1,58 @@
+# Copyright 2026 Netto Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+import("//tools/grit/grit_rule.gni")
+
+localized_strings_header =
+    "$target_gen_dir/helium_onboarding_localized_strings.h"
+
+action("localized_strings") {
+  script = "util/generate_strings.py"
+
+  inputs = [ "helium_onboarding_strings.grdp" ]
+  outputs = [ localized_strings_header ]
+
+  args = [
+    rebase_path("helium_onboarding_strings.grdp", root_build_dir),
+    rebase_path(localized_strings_header, root_build_dir),
+  ]
+}
+
+action("grit") {
+  script = "util/generate_grd.py"
+
+  inputs = [
+    "dist/index.html",
+    "dist/app.css",
+    "dist/app.js",
+    "dist/netto-logo.png",
+    "dist/fonts/ibm-plex-sans-latin.woff2",
+    "dist/fonts/ibm-plex-sans-latin-ext.woff2",
+  ]
+
+  outputs = [ "$target_gen_dir/resources.grd" ]
+
+  args = [
+    rebase_path("dist", root_build_dir),
+    rebase_path("$target_gen_dir/resources.grd", root_build_dir),
+  ]
+}
+
+grit("generated_resources") {
+  source = "$target_gen_dir/resources.grd"
+  enable_input_discovery_for_gn_analyze = false
+  use_brotli = true
+  output_dir = "$target_gen_dir/resources"
+
+  outputs = [
+    "grit/helium_onboarding_generated.h",
+    "grit/helium_onboarding_generated_map.cc",
+    "grit/helium_onboarding_generated_map.h",
+    "helium_onboarding_generated.pak",
+  ]
+
+  deps = [
+    ":grit",
+    ":localized_strings",
+  ]
+}

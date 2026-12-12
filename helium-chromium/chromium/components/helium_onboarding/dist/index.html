@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Welcome to Netto</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">
+          <img src="netto-logo.png" alt="Netto" width="28" height="28" class="brand-mark" />
+          <span class="brand-name">Netto</span>
+        </div>
+        <button id="skip-btn" type="button" class="btn-ghost">Skip setup</button>
+      </header>
+
+      <main class="stage">
+        <section class="intro" aria-labelledby="welcome-heading">
+          <h1 id="welcome-heading">Welcome to Netto</h1>
+          <p class="lead">
+            True OLED Chromium with local tracker blocking, fingerprint noise protection, and zero background cloud services.
+          </p>
+
+          <div class="browser-preview" id="browser-preview" data-layout="vertical" aria-hidden="true">
+            <div class="bp-frame">
+              <div class="bp-bar">
+                <div class="bp-controls">
+                  <span></span><span></span><span></span>
+                </div>
+                <div class="bp-tabs-horizontal">
+                  <div class="bp-tab active">netto://newtab</div>
+                  <div class="bp-tab">github.com</div>
+                </div>
+                <div class="bp-url">netto://setup</div>
+              </div>
+              <div class="bp-body">
+                <aside class="bp-rail">
+                  <div class="bp-rail-item active">
+                    <span class="bp-dot"></span>
+                    <span class="bp-line"></span>
+                  </div>
+                  <div class="bp-rail-item">
+                    <span class="bp-dot muted"></span>
+                    <span class="bp-line short"></span>
+                  </div>
+                  <div class="bp-rail-item">
+                    <span class="bp-dot muted"></span>
+                    <span class="bp-line"></span>
+                  </div>
+                </aside>
+                <div class="bp-canvas">
+                  <img src="netto-logo.png" alt="" width="36" height="36" class="bp-mark" />
+                  <div class="bp-search">Search or enter address</div>
+                  <div class="bp-status-row">
+                    <span>uBlock active</span>
+                    <span>Zero telemetry</span>
+                    <span id="preview-layout-label">Vertical OLED</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="controls" aria-label="Browser preferences">
+          <div class="group">
+            <div class="group-header">
+              <h2>Tab layout</h2>
+              <span class="group-note">Change anytime in Settings</span>
+            </div>
+            <div class="layout-grid" role="radiogroup" aria-label="Choose browser tab layout">
+              <button type="button" class="layout-option is-selected" data-layout="vertical" data-pref-value="2" role="radio" aria-checked="true">
+                <svg class="layout-icon" viewBox="0 0 44 30" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="42" height="28" rx="4" stroke="currentColor" stroke-width="1.5" />
+                  <line x1="12" y1="1.5" x2="12" y2="28.5" stroke="currentColor" stroke-width="1.5" />
+                  <rect x="3.5" y="5" width="6" height="2.5" rx="1" fill="currentColor" />
+                  <rect x="3.5" y="10" width="6" height="2.5" rx="1" fill="currentColor" opacity="0.45" />
+                  <rect x="3.5" y="15" width="5" height="2.5" rx="1" fill="currentColor" opacity="0.45" />
+                </svg>
+                <span class="layout-name">Vertical</span>
+                <span class="layout-desc">Side rail tabs, max page height</span>
+              </button>
+
+              <button type="button" class="layout-option" data-layout="compact" data-pref-value="1" role="radio" aria-checked="false">
+                <svg class="layout-icon" viewBox="0 0 44 30" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="42" height="28" rx="4" stroke="currentColor" stroke-width="1.5" />
+                  <line x1="1.5" y1="8.5" x2="42.5" y2="8.5" stroke="currentColor" stroke-width="1.5" />
+                  <rect x="4" y="3.8" width="12" height="2.5" rx="1" fill="currentColor" />
+                  <rect x="19" y="3.8" width="9" height="2.5" rx="1" fill="currentColor" opacity="0.45" />
+                </svg>
+                <span class="layout-name">Compact</span>
+                <span class="layout-desc">Single slim top bar</span>
+              </button>
+
+              <button type="button" class="layout-option" data-layout="classic" data-pref-value="0" role="radio" aria-checked="false">
+                <svg class="layout-icon" viewBox="0 0 44 30" fill="none" aria-hidden="true">
+                  <rect x="1" y="1" width="42" height="28" rx="4" stroke="currentColor" stroke-width="1.5" />
+                  <line x1="1.5" y1="7" x2="42.5" y2="7" stroke="currentColor" stroke-width="1.2" opacity="0.55" />
+                  <line x1="1.5" y1="12" x2="42.5" y2="12" stroke="currentColor" stroke-width="1.5" />
+                  <rect x="4" y="3.2" width="10" height="2" rx="1" fill="currentColor" />
+                </svg>
+                <span class="layout-name">Classic</span>
+                <span class="layout-desc">Separate tab &amp; address bars</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="group">
+            <div class="group-header">
+              <h2>Privacy defaults</h2>
+              <span class="group-note">Local-first, zero phone-home</span>
+            </div>
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">uBlock Origin &amp; fingerprint noise</div>
+                  <div class="toggle-sub">Bundled locally — blocks trackers, ads, and canvas fingerprinting.</div>
+                </div>
+                <span class="state-tag is-on">Active</span>
+              </div>
+
+              <label class="toggle-row interactive" for="toggle-cloud">
+                <div>
+                  <div class="toggle-title">External cloud services</div>
+                  <div class="toggle-sub">Disabled by default. Keeps every request off third-party update/proxy servers.</div>
+                </div>
+                <input id="toggle-cloud" type="checkbox" class="switch" />
+              </label>
+            </div>
+          </div>
+
+          <div class="group">
+            <div class="group-header">
+              <h2>Profile</h2>
+              <span class="group-note">Optional</span>
+            </div>
+            <div class="profile-row">
+              <label for="profile-name" class="sr-only">Profile name</label>
+              <input id="profile-name" type="text" maxlength="40" value="Personal" placeholder="Profile name" />
+              <button id="default-browser-btn" type="button" class="btn-secondary">Set as default</button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <span id="status-msg" class="status-msg" role="status" aria-live="polite"></span>
+            <button id="finish-btn" type="button" class="btn-primary">Start browsing</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

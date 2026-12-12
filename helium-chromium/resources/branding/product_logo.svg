@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="nettoGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F63FF"/>
+      <stop offset="100%" stop-color="#1E288A"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#nettoGrad)"/>
+  <path d="M11 49C16 45 20 38 20 31C20 28 19 25 18 23C21 17 27 12 33 10C29 14 27 18 28 21C29 24 34 24 41 23C47 22 52 22 54 25C56 29 53 38 44 52C44 43 44 36 42 33C40 31 35 33 30 40C26 45 23 50 22 52C17 53 13 51 11 49Z" fill="#07091A"/>
+</svg>

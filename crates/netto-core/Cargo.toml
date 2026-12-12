@@ -1,0 +1,9 @@
+[package]
+name = "netto-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core Rust engine for Netto browser: OLED tokens, fast bang router, privacy tracker filter, and Chromium FFI"
+
+[dependencies]
+url = "2.5"

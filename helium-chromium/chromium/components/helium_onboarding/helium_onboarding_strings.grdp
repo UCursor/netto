@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<grit-part>
+  <message name="IDS_HELIUM_ONBOARDING_TITLE" desc="Page title for Netto first-run onboarding">
+    Welcome to Netto
+  </message>
+  <message name="IDS_HELIUM_ONBOARDING_SKIP" desc="Button to skip initial onboarding setup">
+    Skip setup
+  </message>
+  <message name="IDS_HELIUM_ONBOARDING_FINISH" desc="Primary CTA to finish setup and start browsing">
+    Start browsing
+  </message>
+</grit-part>

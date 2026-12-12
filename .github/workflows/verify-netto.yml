@@ -1,0 +1,17 @@
+name: Verify Netto Fork & Rust Core
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust workspace
+        run: cargo test --workspace
+      - name: Verify Helium fork patches, OLED tokens, branding, and onboarding
+        run: cargo run --release -p netto-cli -- verify
+      - name: Verify Python name substitution sanity
+        run: python3 -c "import sys; sys.path.insert(0, 'helium-chromium/utils'); import name_substitution; name_substitution.replacement_sanity(); print('name_substitution sanity ok')"

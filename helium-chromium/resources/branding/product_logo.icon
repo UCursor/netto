@@ -1,0 +1,18 @@
+// Copyright 2026 Netto Authors
+// Styled geometric N emblem matching Netto's app mark for Chromium vector icons.
+
+CANVAS_DIMENSIONS, 56,
+FILL_RULE_NONZERO,
+MOVE_TO, 10, 44,
+CUBIC_TO, 15, 40, 18, 33, 18, 27,
+CUBIC_TO, 18, 24, 17, 21, 16, 19,
+CUBIC_TO, 19, 13, 25, 9, 31, 7,
+CUBIC_TO, 27, 11, 25, 15, 26, 18,
+CUBIC_TO, 27, 21, 32, 21, 38, 20,
+CUBIC_TO, 44, 19, 48, 20, 49, 23,
+CUBIC_TO, 51, 27, 48, 36, 40, 48,
+CUBIC_TO, 40, 39, 40, 33, 38, 30,
+CUBIC_TO, 36, 28, 32, 30, 27, 36,
+CUBIC_TO, 24, 41, 21, 45, 20, 47,
+CUBIC_TO, 15, 48, 12, 46, 10, 44,
+CLOSE

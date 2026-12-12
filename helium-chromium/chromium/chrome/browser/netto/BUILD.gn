@@ -1,0 +1,22 @@
+// Copyright 2026 Netto Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import("//build/rust/rust_static_library.gni")
+
+# Native Rust core target ready to link directly into Chromium browser code via cxx FFI.
+rust_static_library("netto_core_rs") {
+  crate_root = "netto_ffi.rs"
+  sources = [ "netto_ffi.rs" ]
+  cxx_bindings = [ "netto_ffi.rs" ]
+}
+
+source_set("netto") {
+  sources = [
+    "netto_agent_hook.cc",
+    "netto_agent_hook.h",
+  ]
+  deps = [
+    ":netto_core_rs",
+    "//base",
+  ]
+}
