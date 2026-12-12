@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Netto Panel</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header id="control-strip" class="strip" role="banner" data-state="offline">
+      <div class="strip-beam" aria-hidden="true"></div>
+      <div class="strip-inner">
+        <div class="strip-left">
+          <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+          <div class="tab-meta">
+            <span id="tab-title" class="tab-title">No active tab</span>
+            <span id="agent-state" class="agent-state">Bridge offline</span>
+          </div>
+        </div>
+
+        <div class="strip-actions" role="toolbar" aria-label="Browser bridge controls">
+          <div class="segmented" role="group" aria-label="Fast page inspection">
+            <button id="btn-context" type="button" class="seg-btn" title="Send fast DOM snapshot into chatbar">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35" />
+                <path d="M5 6h6M5 9h4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+              </svg>
+              <span>Context</span>
+            </button>
+
+            <button id="btn-code" type="button" class="seg-btn" title="Inspect page HTML and send into chatbar">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M5.5 4.5 2.5 8l3 3.5M10.5 4.5 13.5 8l-3 3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Code</span>
+            </button>
+
+            <button id="btn-snap" type="button" class="seg-btn" title="Capture on-demand screenshot">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="3.5" width="12" height="9" rx="1.8" stroke="currentColor" stroke-width="1.35" />
+                <circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.35" />
+              </svg>
+              <span>Snap</span>
+            </button>
+          </div>
+
+          <button id="btn-takeover" type="button" class="sh-btn sh-btn-destructive" hidden>Take Over</button>
+          <button id="btn-resume" type="button" class="sh-btn sh-btn-primary" hidden>Resume</button>
+
+          <button
+            id="btn-settings"
+            type="button"
+            class="sh-btn sh-btn-ghost sh-btn-icon"
+            aria-label="Panel settings"
+            aria-expanded="false"
+            aria-controls="settings-popover"
+          >
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.35" />
+              <path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section id="settings-popover" class="sh-card popover" hidden aria-label="Connection settings">
+      <div class="popover-head">
+        <div>
+          <h2 class="popover-title">Bridge Connection</h2>
+          <p class="popover-desc">Authenticated loopback transport to Netto's Rust CDP daemon.</p>
+        </div>
+        <span id="cfg-health" class="sh-badge">Checking</span>
+      </div>
+
+      <div class="sh-separator"></div>
+
+      <div class="field">
+        <label class="sh-label" for="cfg-token">Agent Bearer Token</label>
+        <input id="cfg-token" class="sh-input" type="password" placeholder="Paste NETTO_AGENT_TOKEN" autocomplete="off" />
+      </div>
+
+      <div class="field-grid">
+        <div class="field">
+          <label class="sh-label" for="cfg-panel-url">OLED Panel Proxy</label>
+          <input id="cfg-panel-url" class="sh-input" type="url" value="http://127.0.0.1:47912" />
+        </div>
+        <div class="field">
+          <label class="sh-label" for="cfg-agent-url">Rust Agent API</label>
+          <input id="cfg-agent-url" class="sh-input" type="url" value="http://127.0.0.1:47910" />
+        </div>
+      </div>
+
+      <div class="popover-footer">
+        <span class="kbd-hint"><kbd>Esc</kbd> halts active agent</span>
+        <button id="btn-save-cfg" type="button" class="sh-btn sh-btn-primary">Save &amp; Connect</button>
+      </div>
+
+      <p class="attribution">
+        Unofficial OLED panel derived from open-source T3 Code (MIT). Not affiliated with T3 Tools, Inc.
+      </p>
+    </section>
+
+    <section id="snap-drawer" class="snap-drawer" hidden aria-label="Captured screenshot">
+      <div class="snap-header">
+        <span id="snap-label" class="snap-label">Screenshot captured</span>
+        <div class="snap-actions">
+          <button id="btn-snap-copy" type="button" class="sh-btn sh-btn-secondary">Copy</button>
+          <button id="btn-snap-close" type="button" class="sh-btn sh-btn-ghost">Close</button>
+        </div>
+      </div>
+      <div id="snap-slot" class="snap-slot"></div>
+    </section>
+
+    <main class="viewport">
+      <iframe
+        id="t3-frame"
+        class="t3-frame"
+        title="Netto Agent Workspace"
+        allow="clipboard-read; clipboard-write"
+        hidden
+      ></iframe>
+
+      <div id="offline-view" class="offline-stage">
+        <div class="dot-grid" aria-hidden="true"></div>
+        <div class="spotlight-card" id="spotlight-card">
+          <div class="card-brand">
+            <img src="icons/icon-128.png" width="36" height="36" alt="Netto" class="offline-logo" />
+            <div>
+              <h1>Netto Agent Panel</h1>
+              <p class="offline-kicker">OLED Workspace · Rust CDP Bridge</p>
+            </div>
+          </div>
+
+          <p class="offline-sub">
+            Start the local Rust daemon and debranded OLED workspace to attach instant DOM snapshots, page code inspection, and live agent cursor control.
+          </p>
+
+          <div class="cmd-wrap">
+            <code class="cmd-box">.\scripts\start-netto-panel.ps1</code>
+            <button id="btn-copy-cmd" type="button" class="sh-btn sh-btn-ghost" title="Copy command">Copy</button>
+          </div>
+
+          <div class="cap-grid">
+            <div class="cap-item">
+              <span class="cap-title">DOM-first</span>
+              <span class="cap-desc">&lt;15ms snapshots</span>
+            </div>
+            <div class="cap-item">
+              <span class="cap-title">Virtual Cursor</span>
+              <span class="cap-desc">Shadow DOM HUD</span>
+            </div>
+            <div class="cap-item">
+              <span class="cap-title">Instant Stop</span>
+              <span class="cap-desc">Esc / Take Over</span>
+            </div>
+          </div>
+
+          <div class="offline-actions">
+            <button id="btn-retry" type="button" class="beam-cta">
+              <span class="beam-cta-inner">Connect Workspace</span>
+            </button>
+            <button id="btn-open-cfg" type="button" class="sh-btn sh-btn-secondary">Token Settings</button>
+          </div>
+
+          <p id="offline-error" class="offline-error" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="panel.js"></script>
+  </body>
+</html>

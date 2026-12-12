@@ -175,6 +175,13 @@ fn run_brand(root: &Path) -> Result<()> {
     let logo_256 = master.resize_exact(256, 256, FilterType::Lanczos3).to_rgba8();
     save_png(&logo_256, &onboarding_logo)?;
 
+    // Also sync Side Panel extension icons (16, 48, 128)
+    let panel_icons = root.join("sidepanel").join("icons");
+    for sz in [16u32, 48, 128] {
+        let icon_img = master.resize_exact(sz, sz, FilterType::Lanczos3).to_rgba8();
+        save_png(&icon_img, &panel_icons.join(format!("icon-{sz}.png")))?;
+    }
+
     println!("Generated all Netto Chromium/Windows branding assets from {}", master_path.display());
     Ok(())
 }
