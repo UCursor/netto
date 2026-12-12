@@ -303,3 +303,28 @@ fn main() -> Result<()> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_series_rejects_missing_and_invalid_patches() {
+        let dir = std::env::temp_dir().join(format!("netto-cli-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        fs::write(dir.join("series"), "ok.patch\n").unwrap();
+        fs::write(dir.join("ok.patch"), "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n").unwrap();
+        assert_eq!(check_series(&dir).unwrap(), 1);
+
+        fs::write(dir.join("series"), "missing.patch\n").unwrap();
+        assert!(check_series(&dir).is_err());
+
+        fs::write(dir.join("series"), "bad.patch\n").unwrap();
+        fs::write(dir.join("bad.patch"), "not a diff\n").unwrap();
+        assert!(check_series(&dir).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

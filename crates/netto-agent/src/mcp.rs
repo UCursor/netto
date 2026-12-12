@@ -163,6 +163,15 @@ pub fn tool_definitions() -> Value {
                     "tabId": { "type": "string" }
                 }
             }
+        },
+        {
+            "name": "netto_resume",
+            "description": "Resume agent control after a user Take Over.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -181,10 +190,10 @@ pub async fn handle_mcp_request(bridge: &Arc<NettoBridge>, req: Value) -> Option
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": { "tools": {} },
             "serverInfo": {
-                "name": "netto-bridge",
+                "name": "netto-agent",
                 "version": env!("CARGO_PKG_VERSION")
             },
-            "instructions": "Netto fast browser bridge. Prefer netto_snapshot, netto_read_code, batched netto_act, netto_eval, and netto_download for near-instant execution. Use netto_screenshot only when visual verification is necessary. Call netto_release_control when finished."
+            "instructions": "Netto fast browser agent. Prefer netto_snapshot, netto_read_code, batched netto_act, netto_eval, and netto_download for near-instant execution. Use netto_screenshot only when visual verification is necessary. Call netto_release_control when finished."
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tool_definitions() })),
@@ -291,6 +300,7 @@ async fn dispatch_tool(bridge: &Arc<NettoBridge>, params: Value) -> Result<Value
             }));
         }
         "netto_release_control" => bridge.release_control(tab_id).await?,
+        "netto_resume" => bridge.resume_control().await,
         other => return Err(anyhow::anyhow!("Unknown tool: {other}")),
     };
 
@@ -336,4 +346,50 @@ pub async fn run_stdio_mcp(bridge: Arc<NettoBridge>) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn mcp_initialize_lists_tools_and_handles_errors() {
+        let bridge = NettoBridge::new(1);
+
+        let init = handle_mcp_request(
+            &bridge,
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize" }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(init["result"]["serverInfo"]["name"], "netto-agent");
+
+        let tools = handle_mcp_request(
+            &bridge,
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 13);
+
+        let notif = handle_mcp_request(
+            &bridge,
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+        )
+        .await;
+        assert!(notif.is_none());
+
+        let bad = handle_mcp_request(
+            &bridge,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": { "name": "nonexistent_tool", "arguments": {} }
+            }),
+        )
+        .await
+        .unwrap();
+        assert!(bad["error"]["message"].as_str().unwrap().contains("Unknown tool"));
+    }
 }

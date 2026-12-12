@@ -61,12 +61,12 @@ def stage_build(build_outputs, seven_zip, arch=None):
         shutil.copy2(build_outputs / name, work / name)
     shutil.copy2(build_outputs / 'mini_installer.exe', work / 'unsigned-mini-installer.exe')
 
-    extract(seven_zip, build_outputs / 'helium.7z', work / 'payload')
+    extract(seven_zip, build_outputs / 'netto.7z', work / 'payload')
     version = load_chromium_tool('create_installer_archive').BuildVersion()
 
     for required in (portable / 'chrome.exe', portable / 'chrome.dll',
-                     work / 'payload/Helium-bin/chrome.exe',
-                     work / 'payload/Helium-bin' / version / 'chrome.dll'):
+                     work / 'payload/Netto-bin/chrome.exe',
+                     work / 'payload/Netto-bin' / version / 'chrome.dll'):
         if not required.is_file():
             raise FileNotFoundError(required)
 
@@ -83,11 +83,11 @@ def rebuild_mini_installer(work):
 
     # Refuse layouts we do not support rather than leaving a stale payload in
     # the executable. The release build emits compressed archive + cabinet.
-    if win32api.EnumResourceNames(editor.module, 'B7') != ['HELIUM.PACKED.7Z']:
+    if win32api.EnumResourceNames(editor.module, 'B7') != ['NETTO.PACKED.7Z']:
         raise ValueError('Unexpected mini installer archive resources')
     if win32api.EnumResourceNames(editor.module, 'BL') != ['SETUP.EX_']:
         raise ValueError('Unexpected mini installer setup resources')
-    for kind, name in (('B7', 'HELIUM.PACKED.7Z'), ('BL', 'SETUP.EX_')):
+    for kind, name in (('B7', 'NETTO.PACKED.7Z'), ('BL', 'SETUP.EX_')):
         if win32api.EnumResourceLanguages(editor.module, kind, name) != [1033]:
             raise ValueError('Unexpected mini installer resource language')
 
@@ -95,7 +95,7 @@ def rebuild_mini_installer(work):
     # BN is upstream's supported uncompressed setup representation. The outer
     # installer is signed only after its resources have been replaced.
     editor.UpdateResource('BN', 1033, 'SETUP.EXE', str(work / 'setup.exe'))
-    editor.UpdateResource('B7', 1033, 'HELIUM.PACKED.7Z', str(work / 'helium.packed.7z'))
+    editor.UpdateResource('B7', 1033, 'NETTO.PACKED.7Z', str(work / 'netto.packed.7z'))
     editor.Commit()
 
 
@@ -105,15 +105,15 @@ def build_packages(work, build_outputs, seven_zip):
     if outputs.exists():
         raise FileExistsError(f'Release already packaged: {outputs}')
 
-    subprocess.run([str(seven_zip), 'a', '-t7z', str(work / 'helium.7z'),
-                    str(work / 'payload/Helium-bin'), '-mx0'], check=True)
+    subprocess.run([str(seven_zip), 'a', '-t7z', str(work / 'netto.7z'),
+                    str(work / 'payload/Netto-bin'), '-mx0'], check=True)
 
     archive = load_chromium_tool('create_installer_archive')
     # Use upstream's BCJ2/LZMA settings: the mini installer's decoder does not
     # support arbitrary compression methods chosen by modern 7-Zip defaults.
     archive.GetLZMAExec = lambda _: str(seven_zip)
-    archive.CompressUsingLZMA(str(build_outputs), str(work / 'helium.packed.7z'),
-                             str(work / 'helium.7z'), True, False, strip_time=True)
+    archive.CompressUsingLZMA(str(build_outputs), str(work / 'netto.packed.7z'),
+                             str(work / 'netto.7z'), True, False, strip_time=True)
     rebuild_mini_installer(work)
     return create_packages(work / 'portable', outputs, installer_inputs=work)
 
@@ -126,13 +126,13 @@ def check_equal(actual, expected, description):
 def verify_mini_installer(mini, temp, seven_zip, expected):
     editor = load_chromium_tool('resedit').ResourceEditor(str(mini), None)
     editor.ExtractResource('BN', 1033, 'SETUP.EXE', str(temp / 'setup.exe'))
-    editor.ExtractResource('B7', 1033, 'HELIUM.PACKED.7Z', str(temp / 'helium.packed.7z'))
+    editor.ExtractResource('B7', 1033, 'NETTO.PACKED.7Z', str(temp / 'netto.packed.7z'))
 
     check_equal(digest(temp / 'setup.exe'), expected['setup'], 'Mini installer setup')
-    check_equal(digest(temp / 'helium.packed.7z'), expected['archive'], 'Mini installer archive')
+    check_equal(digest(temp / 'netto.packed.7z'), expected['archive'], 'Mini installer archive')
 
-    extract(seven_zip, temp / 'helium.packed.7z', temp / 'inner')
-    extract(seven_zip, temp / 'inner/helium.7z', temp / 'payload')
+    extract(seven_zip, temp / 'netto.packed.7z', temp / 'inner')
+    extract(seven_zip, temp / 'inner/netto.7z', temp / 'payload')
 
     check_equal(inventory(temp / 'payload'), expected['payload'], 'Installer payload')
 
@@ -141,7 +141,7 @@ def verify_nsis_installer(nsis, temp, seven_zip, expected):
     extract(seven_zip, nsis, temp / 'nsis')
 
     for name, hash_value in (('setup.exe', expected['setup']),
-                             ('helium.7z', expected['archive'])):
+                             ('netto.7z', expected['archive'])):
         extracted, = (temp / 'nsis').rglob(name)
         check_equal(digest(extracted), hash_value, f'NSIS {name}')
 
@@ -164,7 +164,7 @@ def verify_portable_zip(portable, expected):
 
 def verify_packages(work, seven_zip, nsis, mini, portable, expected):
     """Check that each release package contains the signed staging files."""
-    expected = {**expected, 'archive': digest(work / 'helium.packed.7z')}
+    expected = {**expected, 'archive': digest(work / 'netto.packed.7z')}
     with tempfile.TemporaryDirectory(prefix='verify-', dir=work) as temp:
         temp = Path(temp)
         verify_mini_installer(mini, temp, seven_zip, expected)

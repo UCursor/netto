@@ -2,24 +2,97 @@ use crate::bridge::{ActStep, NettoBridge};
 use crate::mcp::handle_mcp_request;
 use anyhow::Result;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::State;
-use axum::http::StatusCode;
-use axum::response::IntoResponse;
+use axum::extract::{Query, Request, State};
+use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
-pub async fn run_http_server(bridge: Arc<NettoBridge>, port: u16) -> Result<()> {
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
+#[derive(Clone)]
+struct AppState {
+    bridge: Arc<NettoBridge>,
+    auth_token: Arc<str>,
+}
 
-    let app = Router::new()
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn build_cors_layer() -> CorsLayer {
+    let extra_origins: Vec<String> = std::env::var("NETTO_ALLOWED_ORIGINS")
+        .unwrap_or_default()
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(move |origin: &HeaderValue, _| {
+            let Ok(s) = origin.to_str() else {
+                return false;
+            };
+            s.starts_with("chrome-extension://")
+                || s.starts_with("netto://")
+                || extra_origins.iter().any(|allowed| allowed == s)
+        }))
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+}
+
+async fn require_auth(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    if req.uri().path() == "/health" {
+        return next.run(req).await;
+    }
+
+    let bearer_ok = req
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .is_some_and(|tok| constant_time_eq(tok.as_bytes(), state.auth_token.as_bytes()));
+
+    let ws_query_ok = req.uri().path() == "/ws/events"
+        && req.uri().query().is_some_and(|q| {
+            q.split('&')
+                .filter_map(|pair| pair.split_once('='))
+                .any(|(k, v)| k == "token" && constant_time_eq(v.as_bytes(), state.auth_token.as_bytes()))
+        });
+
+    if bearer_ok || ws_query_ok {
+        return next.run(req).await;
+    }
+
+    (
+        StatusCode::UNAUTHORIZED,
+        Json(json!({ "ok": false, "error": "Unauthorized: valid Bearer token required" })),
+    )
+        .into_response()
+}
+
+pub fn build_router(bridge: Arc<NettoBridge>, auth_token: String) -> Router {
+    let state = AppState {
+        bridge,
+        auth_token: Arc::from(auth_token),
+    };
+
+    Router::new()
         .route("/health", get(health))
         .route("/api/status", get(api_status))
         .route("/api/tabs", get(api_tabs))
@@ -35,28 +108,38 @@ pub async fn run_http_server(bridge: Arc<NettoBridge>, port: u16) -> Result<()> 
         .route("/api/screenshot", post(api_screenshot))
         .route("/api/release", post(api_release))
         .route("/api/takeover", post(api_takeover))
+        .route("/api/resume", post(api_resume))
         .route("/mcp", post(api_mcp))
         .route("/ws/events", get(ws_events))
-        .layer(cors)
-        .with_state(bridge);
+        .layer(middleware::from_fn_with_state(state.clone(), require_auth))
+        .layer(build_cors_layer())
+        .with_state(state)
+}
 
+pub async fn run_http_server(
+    bridge: Arc<NettoBridge>,
+    port: u16,
+    auth_token: String,
+) -> Result<()> {
+    let app = build_router(bridge, auth_token.clone());
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    tracing::info!("netto-bridge listening on http://{addr}");
+    tracing::info!("netto-agent listening on http://{addr} (Bearer auth enabled)");
+    eprintln!("NETTO_AGENT_TOKEN={auth_token}");
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
     Ok(())
 }
 
 async fn health() -> Json<Value> {
-    Json(json!({ "ok": true, "service": "netto-bridge", "version": env!("CARGO_PKG_VERSION") }))
+    Json(json!({ "ok": true, "service": "netto-agent", "version": env!("CARGO_PKG_VERSION") }))
 }
 
-async fn api_status(State(bridge): State<Arc<NettoBridge>>) -> Json<Value> {
-    Json(bridge.status().await)
+async fn api_status(State(state): State<AppState>) -> Json<Value> {
+    Json(state.bridge.status().await)
 }
 
-async fn api_tabs(State(bridge): State<Arc<NettoBridge>>) -> impl IntoResponse {
-    match bridge.list_tabs().await {
+async fn api_tabs(State(state): State<AppState>) -> impl IntoResponse {
+    match state.bridge.list_tabs().await {
         Ok(tabs) => (StatusCode::OK, Json(json!({ "ok": true, "tabs": tabs }))),
         Err(e) => (
             StatusCode::BAD_GATEWAY,
@@ -83,10 +166,14 @@ fn default_agent() -> String {
 }
 
 async fn api_open_tab(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<OpenTabReq>,
 ) -> impl IntoResponse {
-    match bridge.open_tab(&req.url, req.activate, &req.agent_name).await {
+    match state
+        .bridge
+        .open_tab(&req.url, req.activate, &req.agent_name)
+        .await
+    {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (
             StatusCode::BAD_GATEWAY,
@@ -102,10 +189,10 @@ struct TabIdReq {
 }
 
 async fn api_switch_tab(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<TabIdReq>,
 ) -> impl IntoResponse {
-    match bridge.switch_tab(&req.tab_id).await {
+    match state.bridge.switch_tab(&req.tab_id).await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (
             StatusCode::BAD_GATEWAY,
@@ -115,10 +202,10 @@ async fn api_switch_tab(
 }
 
 async fn api_close_tab(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<TabIdReq>,
 ) -> impl IntoResponse {
-    match bridge.close_tab(&req.tab_id).await {
+    match state.bridge.close_tab(&req.tab_id).await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (
             StatusCode::BAD_GATEWAY,
@@ -137,10 +224,11 @@ struct NavigateReq {
 }
 
 async fn api_navigate(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<NavigateReq>,
 ) -> impl IntoResponse {
-    match bridge
+    match state
+        .bridge
         .navigate(&req.url, req.tab_id.as_deref(), &req.agent_name)
         .await
     {
@@ -171,10 +259,11 @@ fn default_max_el() -> usize {
 }
 
 async fn api_snapshot(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<SnapshotReq>,
 ) -> impl IntoResponse {
-    match bridge
+    match state
+        .bridge
         .snapshot(
             req.tab_id.as_deref(),
             req.max_text_chars,
@@ -211,10 +300,11 @@ fn default_max_code() -> usize {
 }
 
 async fn api_read_code(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<ReadCodeReq>,
 ) -> impl IntoResponse {
-    match bridge
+    match state
+        .bridge
         .read_code(
             req.tab_id.as_deref(),
             req.selector.as_deref(),
@@ -241,11 +331,9 @@ struct ActReq {
     agent_name: String,
 }
 
-async fn api_act(
-    State(bridge): State<Arc<NettoBridge>>,
-    Json(req): Json<ActReq>,
-) -> impl IntoResponse {
-    match bridge
+async fn api_act(State(state): State<AppState>, Json(req): Json<ActReq>) -> impl IntoResponse {
+    match state
+        .bridge
         .act(req.tab_id.as_deref(), req.steps, &req.agent_name)
         .await
     {
@@ -266,11 +354,9 @@ struct EvalReq {
     agent_name: String,
 }
 
-async fn api_eval(
-    State(bridge): State<Arc<NettoBridge>>,
-    Json(req): Json<EvalReq>,
-) -> impl IntoResponse {
-    match bridge
+async fn api_eval(State(state): State<AppState>, Json(req): Json<EvalReq>) -> impl IntoResponse {
+    match state
+        .bridge
         .eval_js(req.tab_id.as_deref(), &req.expression, &req.agent_name)
         .await
     {
@@ -292,10 +378,11 @@ struct DownloadReq {
 }
 
 async fn api_download(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<DownloadReq>,
 ) -> impl IntoResponse {
-    match bridge
+    match state
+        .bridge
         .download(&req.url, req.filename.as_deref(), &req.agent_name)
         .await
     {
@@ -318,10 +405,11 @@ struct ScreenshotReq {
 }
 
 async fn api_screenshot(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<ScreenshotReq>,
 ) -> impl IntoResponse {
-    match bridge
+    match state
+        .bridge
         .screenshot(req.tab_id.as_deref(), req.full_page, &req.agent_name)
         .await
     {
@@ -340,10 +428,10 @@ struct ReleaseReq {
 }
 
 async fn api_release(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<ReleaseReq>,
 ) -> impl IntoResponse {
-    match bridge.release_control(req.tab_id.as_deref()).await {
+    match state.bridge.release_control(req.tab_id.as_deref()).await {
         Ok(v) => (StatusCode::OK, Json(v)),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -359,30 +447,39 @@ struct TakeoverReq {
 }
 
 async fn api_takeover(
-    State(bridge): State<Arc<NettoBridge>>,
+    State(state): State<AppState>,
     Json(req): Json<TakeoverReq>,
 ) -> Json<Value> {
-    bridge
+    state
+        .bridge
         .trigger_takeover(req.reason.as_deref().unwrap_or("user_takeover"))
         .await;
     Json(json!({ "ok": true, "takenOver": true }))
 }
 
-async fn api_mcp(
-    State(bridge): State<Arc<NettoBridge>>,
-    Json(req): Json<Value>,
-) -> impl IntoResponse {
-    match handle_mcp_request(&bridge, req).await {
+async fn api_resume(State(state): State<AppState>) -> Json<Value> {
+    Json(state.bridge.resume_control().await)
+}
+
+async fn api_mcp(State(state): State<AppState>, Json(req): Json<Value>) -> impl IntoResponse {
+    match handle_mcp_request(&state.bridge, req).await {
         Some(resp) => (StatusCode::OK, Json(resp)),
         None => (StatusCode::ACCEPTED, Json(json!({ "ok": true }))),
     }
 }
 
+#[derive(Deserialize, Default)]
+struct WsQuery {
+    #[allow(dead_code)]
+    token: Option<String>,
+}
+
 async fn ws_events(
     ws: WebSocketUpgrade,
-    State(bridge): State<Arc<NettoBridge>>,
+    Query(_q): Query<WsQuery>,
+    State(state): State<AppState>,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_ws(socket, bridge))
+    ws.on_upgrade(move |socket| handle_ws(socket, state.bridge))
 }
 
 async fn handle_ws(mut socket: WebSocket, bridge: Arc<NettoBridge>) {
@@ -400,5 +497,58 @@ async fn handle_ws(mut socket: WebSocket, bridge: Arc<NettoBridge>) {
                 break;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn api_requires_bearer_token_and_blocks_arbitrary_origin() {
+        let app = build_router(NettoBridge::new(1), "secret-token".to_string());
+
+        let health_resp = app
+            .clone()
+            .oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(health_resp.status(), StatusCode::OK);
+
+        let no_auth = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/status")
+                    .header("origin", "https://evil.example")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(no_auth.status(), StatusCode::UNAUTHORIZED);
+        assert!(no_auth.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN).is_none());
+
+        let with_auth = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/status")
+                    .header(header::AUTHORIZATION, "Bearer secret-token")
+                    .header("origin", "chrome-extension://abcdefghijklmnop")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(with_auth.status(), StatusCode::OK);
+        assert_eq!(
+            with_auth
+                .headers()
+                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                .and_then(|v| v.to_str().ok()),
+            Some("chrome-extension://abcdefghijklmnop")
+        );
     }
 }

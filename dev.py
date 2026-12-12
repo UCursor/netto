@@ -178,7 +178,7 @@ def build(*args):
 
 def run(*args):
     """[args] - runs a development build of helium with dev data dir & ui devtools enabled"""
-    profile = Path(os.environ['LOCALAPPDATA']) / 'net.imput.helium.dev'
+    profile = Path(os.environ['LOCALAPPDATA']) / 'app.netto.browser.dev'
 
     # .git is a file in linked worktrees, and a directory in the main checkout.
     # Name a worktree's profile by its whole path under the .wt folder, since

@@ -1,6 +1,6 @@
-use crate::cdp::{CdpPool, CdpSession, CdpTarget};
+use crate::cdp::{CdpPool, CdpSession, CdpTarget, TakeoverCallback};
 use crate::overlay::{AGENT_OVERLAY_BOOTSTRAP_JS, SNAPSHOT_JS};
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -49,24 +49,17 @@ pub struct ActStep {
 
 pub struct NettoBridge {
     pub cdp: CdpPool,
-    ipc_base: String,
-    http: reqwest::Client,
-    taken_over: AtomicBool,
+    taken_over: Arc<AtomicBool>,
     active_agent: RwLock<Option<String>>,
     events_tx: broadcast::Sender<AgentEvent>,
 }
 
 impl NettoBridge {
-    pub fn new(cdp_port: u16, ipc_port: u16) -> Arc<Self> {
+    pub fn new(cdp_port: u16) -> Arc<Self> {
         let (events_tx, _) = broadcast::channel(128);
         Arc::new(Self {
             cdp: CdpPool::new(cdp_port),
-            ipc_base: format!("http://127.0.0.1:{ipc_port}"),
-            http: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(10))
-                .build()
-                .expect("http client"),
-            taken_over: AtomicBool::new(false),
+            taken_over: Arc::new(AtomicBool::new(false)),
             active_agent: RwLock::new(None),
             events_tx,
         })
@@ -76,7 +69,14 @@ impl NettoBridge {
         self.events_tx.subscribe()
     }
 
-    fn emit(&self, kind: &str, agent: &str, action: &str, tab_id: Option<String>, url: Option<String>) {
+    fn emit(
+        &self,
+        kind: &str,
+        agent: &str,
+        action: &str,
+        tab_id: Option<String>,
+        url: Option<String>,
+    ) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -91,20 +91,45 @@ impl NettoBridge {
         });
     }
 
+    fn takeover_callback(&self) -> TakeoverCallback {
+        let flag = Arc::clone(&self.taken_over);
+        let tx = self.events_tx.clone();
+        Arc::new(move |payload: String| {
+            flag.store(true, Ordering::SeqCst);
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            let _ = tx.send(AgentEvent {
+                kind: "takeover".to_string(),
+                agent: "User".to_string(),
+                action: payload,
+                tab_id: None,
+                url: None,
+                timestamp_ms: now,
+            });
+        })
+    }
+
+    fn ensure_not_taken_over(&self) -> Result<()> {
+        if self.taken_over.load(Ordering::SeqCst) {
+            return Err(anyhow!(
+                "USER_TAKEOVER: User took control of Netto browser. Call resume_control before acting again."
+            ));
+        }
+        Ok(())
+    }
+
     pub async fn trigger_takeover(&self, reason: &str) {
         self.taken_over.store(true, Ordering::SeqCst);
         *self.active_agent.write().await = None;
         self.emit("takeover", "User", reason, None, None);
-        let _ = self
-            .http
-            .post(format!("{}/control", self.ipc_base))
-            .json(&json!({ "active": false, "status": "User took over" }))
-            .send()
-            .await;
     }
 
-    pub fn reset_takeover(&self) {
+    pub async fn resume_control(&self) -> Value {
         self.taken_over.store(false, Ordering::SeqCst);
+        self.emit("resume", "User", "Resumed agent control", None, None);
+        json!({ "ok": true, "takenOver": false })
     }
 
     pub async fn status(&self) -> Value {
@@ -119,30 +144,10 @@ impl NettoBridge {
         })
     }
 
-    async fn notify_browser_control(&self, active: bool, agent: &str, status: &str, tab_id: Option<&str>) {
-        let _ = self
-            .http
-            .post(format!("{}/control", self.ipc_base))
-            .json(&json!({
-                "active": active,
-                "agent": agent,
-                "status": status,
-                "tabId": tab_id
-            }))
-            .send()
-            .await;
-    }
-
-    /// Lists browser tabs via Netto main-process IPC, falling back to CDP targets if IPC is offline.
+    /// Lists open Netto browser page tabs via Chromium CDP.
     pub async fn list_tabs(&self) -> Result<Vec<BrowserTab>> {
-        if let Ok(resp) = self.http.get(format!("{}/tabs", self.ipc_base)).send().await {
-            if resp.status().is_success() {
-                if let Ok(tabs) = resp.json::<Vec<BrowserTab>>().await {
-                    return Ok(tabs);
-                }
-            }
-        }
         let targets = self.cdp.list_targets().await?;
+        let controlled = self.active_agent.read().await.is_some();
         Ok(targets
             .into_iter()
             .enumerate()
@@ -151,80 +156,58 @@ impl NettoBridge {
                 title: t.title,
                 url: t.url,
                 active: i == 0,
-                agent_controlled: false,
+                agent_controlled: controlled && i == 0,
             })
             .collect())
     }
 
     pub async fn open_tab(&self, url: &str, activate: bool, agent: &str) -> Result<Value> {
-        self.reset_takeover();
+        self.ensure_not_taken_over()?;
         *self.active_agent.write().await = Some(agent.to_string());
-        self.notify_browser_control(true, agent, &format!("Opening {url}"), None)
-            .await;
-        self.emit("action", agent, &format!("Open tab {url}"), None, Some(url.to_string()));
+        self.emit(
+            "action",
+            agent,
+            &format!("Open tab {url}"),
+            None,
+            Some(url.to_string()),
+        );
 
-        let resp = self
-            .http
-            .post(format!("{}/tabs/open", self.ipc_base))
-            .json(&json!({ "url": url, "activate": activate }))
-            .send()
-            .await
-            .context("Netto browser IPC unreachable (is Netto running?)")?;
-
-        if !resp.status().is_success() {
-            return Err(anyhow!("open_tab failed: {}", resp.text().await.unwrap_or_default()));
+        let target = self.cdp.create_tab(url).await?;
+        if activate {
+            let _ = self.cdp.activate_tab(&target.id).await;
         }
-        let data: Value = resp.json().await?;
-        Ok(data)
+        Ok(json!({
+            "ok": true,
+            "tabId": target.id,
+            "url": target.url,
+            "title": target.title
+        }))
     }
 
     pub async fn switch_tab(&self, tab_id: &str) -> Result<Value> {
-        let resp = self
-            .http
-            .post(format!("{}/tabs/switch", self.ipc_base))
-            .json(&json!({ "tabId": tab_id }))
-            .send()
-            .await
-            .context("Netto browser IPC unreachable")?;
-        if !resp.status().is_success() {
-            return Err(anyhow!("switch_tab failed: {}", resp.text().await.unwrap_or_default()));
-        }
-        Ok(resp.json().await?)
+        self.ensure_not_taken_over()?;
+        self.cdp.activate_tab(tab_id).await?;
+        self.emit("action", "Netto Agent", "Switch tab", Some(tab_id.to_string()), None);
+        Ok(json!({ "ok": true, "tabId": tab_id }))
     }
 
     pub async fn close_tab(&self, tab_id: &str) -> Result<Value> {
-        let resp = self
-            .http
-            .post(format!("{}/tabs/close", self.ipc_base))
-            .json(&json!({ "tabId": tab_id }))
-            .send()
-            .await
-            .context("Netto browser IPC unreachable")?;
-        if !resp.status().is_success() {
-            return Err(anyhow!("close_tab failed: {}", resp.text().await.unwrap_or_default()));
-        }
-        Ok(resp.json().await?)
+        self.ensure_not_taken_over()?;
+        self.cdp.close_tab(tab_id).await?;
+        self.emit("action", "Netto Agent", "Close tab", Some(tab_id.to_string()), None);
+        Ok(json!({ "ok": true, "tabId": tab_id }))
     }
 
     pub async fn navigate(&self, url: &str, tab_id: Option<&str>, agent: &str) -> Result<Value> {
-        self.reset_takeover();
+        self.ensure_not_taken_over()?;
         *self.active_agent.write().await = Some(agent.to_string());
-        self.notify_browser_control(true, agent, &format!("Navigating to {url}"), tab_id)
-            .await;
-        self.emit("action", agent, &format!("Navigate {url}"), tab_id.map(str::to_string), Some(url.to_string()));
-
-        if let Ok(resp) = self
-            .http
-            .post(format!("{}/tabs/navigate", self.ipc_base))
-            .json(&json!({ "url": url, "tabId": tab_id }))
-            .send()
-            .await
-        {
-            if resp.status().is_success() {
-                let data: Value = resp.json().await?;
-                return Ok(data);
-            }
-        }
+        self.emit(
+            "action",
+            agent,
+            &format!("Navigate {url}"),
+            tab_id.map(str::to_string),
+            Some(url.to_string()),
+        );
 
         let (target, session) = self.resolve_session(tab_id).await?;
         let res = session.send("Page.navigate", json!({ "url": url })).await?;
@@ -232,21 +215,34 @@ impl NettoBridge {
     }
 
     pub async fn download(&self, url: &str, filename: Option<&str>, agent: &str) -> Result<Value> {
-        self.notify_browser_control(true, agent, &format!("Downloading {url}"), None)
-            .await;
-        self.emit("action", agent, &format!("Download {url}"), None, Some(url.to_string()));
+        self.ensure_not_taken_over()?;
+        *self.active_agent.write().await = Some(agent.to_string());
+        self.emit(
+            "action",
+            agent,
+            &format!("Download {url}"),
+            None,
+            Some(url.to_string()),
+        );
 
-        let resp = self
-            .http
-            .post(format!("{}/download", self.ipc_base))
-            .json(&json!({ "url": url, "filename": filename }))
-            .send()
-            .await
-            .context("Netto browser IPC unreachable")?;
-        if !resp.status().is_success() {
-            return Err(anyhow!("download failed: {}", resp.text().await.unwrap_or_default()));
-        }
-        Ok(resp.json().await?)
+        let (target, session) = self.resolve_session(None).await?;
+        let url_json = serde_json::to_string(url)?;
+        let name_json = serde_json::to_string(&filename)?;
+        let expr = format!(
+            r##"(() => {{
+  const a = document.createElement('a');
+  a.href = {url_json};
+  a.download = {name_json} || '';
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return {{ ok: true, url: {url_json}, filename: {name_json} }};
+}})()"##
+        );
+        let res = session.eval_json(&expr).await?;
+        Ok(json!({ "ok": true, "targetId": target.id, "download": res }))
     }
 
     async fn resolve_session(&self, tab_id: Option<&str>) -> Result<(CdpTarget, Arc<CdpSession>)> {
@@ -255,44 +251,19 @@ impl NettoBridge {
             return Err(anyhow!("No web page tabs open in Netto"));
         }
 
-        // If Netto IPC knows which tab URL is active or matches tab_id, match it cleanly to CDP target.
-        let mut desired_url: Option<String> = None;
-        if let Ok(tabs) = self.list_tabs().await {
-            if let Some(id) = tab_id {
-                if let Some(found) = tabs.iter().find(|t| t.id == id) {
-                    desired_url = Some(found.url.clone());
-                }
-            } else if let Some(active) = tabs.iter().find(|t| t.active) {
-                desired_url = Some(active.url.clone());
-            }
-        }
-
         let target = if let Some(id) = tab_id {
-            targets
-                .iter()
-                .find(|t| t.id == id)
-                .or_else(|| {
-                    desired_url
-                        .as_deref()
-                        .and_then(|u| targets.iter().find(|t| t.url == u))
-                })
-                .cloned()
-        } else if let Some(ref u) = desired_url {
-            targets
-                .iter()
-                .find(|t| &t.url == u)
-                .or_else(|| targets.first())
-                .cloned()
+            targets.iter().find(|t| t.id == id).cloned()
         } else {
             targets.first().cloned()
         }
         .ok_or_else(|| anyhow!("Could not match CDP target for tab {:?}", tab_id))?;
 
-        let sess = match self.cdp.session_for_target(&target).await {
+        let cb = Some(self.takeover_callback());
+        let sess = match self.cdp.session_for_target(&target, cb.clone()).await {
             Ok(s) => s,
             Err(_) => {
                 self.cdp.invalidate(&target.id).await;
-                self.cdp.session_for_target(&target).await?
+                self.cdp.session_for_target(&target, cb).await?
             }
         };
 
@@ -311,9 +282,7 @@ impl NettoBridge {
     }
 
     async fn check_takeover(&self, session: &CdpSession) -> Result<()> {
-        if self.taken_over.load(Ordering::SeqCst) {
-            return Err(anyhow!("USER_TAKEOVER: User took control of Netto browser"));
-        }
+        self.ensure_not_taken_over()?;
         let page_taken = session
             .eval_json("Boolean(window.__nettoAgent && window.__nettoAgent.isTakenOver())")
             .await
@@ -332,13 +301,17 @@ impl NettoBridge {
         max_elements: usize,
         agent: &str,
     ) -> Result<Value> {
+        self.ensure_not_taken_over()?;
         let (target, session) = self.resolve_session(tab_id).await?;
-        self.reset_takeover();
         *self.active_agent.write().await = Some(agent.to_string());
         let _ = self.ensure_overlay(&session, agent, "Reading page DOM").await;
-        self.notify_browser_control(true, agent, "Reading page DOM", tab_id)
-            .await;
-        self.emit("action", agent, "Snapshot DOM", Some(target.id.clone()), Some(target.url.clone()));
+        self.emit(
+            "action",
+            agent,
+            "Snapshot DOM",
+            Some(target.id.clone()),
+            Some(target.url.clone()),
+        );
 
         let expr = format!("({SNAPSHOT_JS})({max_text_chars}, {max_elements})");
         let snap = session.eval_json(&expr).await?;
@@ -357,8 +330,16 @@ impl NettoBridge {
         agent: &str,
     ) -> Result<Value> {
         let (target, session) = self.resolve_session(tab_id).await?;
-        let _ = self.ensure_overlay(&session, agent, "Inspecting page source").await;
-        self.emit("action", agent, "Read page code", Some(target.id.clone()), Some(target.url.clone()));
+        let _ = self
+            .ensure_overlay(&session, agent, "Inspecting page source")
+            .await;
+        self.emit(
+            "action",
+            agent,
+            "Read page code",
+            Some(target.id.clone()),
+            Some(target.url.clone()),
+        );
 
         let sel_json = serde_json::to_string(&selector)?;
         let mode_json = serde_json::to_string(mode)?;
@@ -396,13 +377,13 @@ impl NettoBridge {
 
   const clone = root.cloneNode(true);
   clone.querySelectorAll('#netto-agent-overlay-host, script, noscript, svg path').forEach(n => n.remove());
-  const html = (clone.outerHTML || '').slice(0, limit);
+  const fullHtml = clone.outerHTML || '';
   return {{
     url: location.href,
     selector: sel || 'html',
-    length: (clone.outerHTML || '').length,
-    truncated: (clone.outerHTML || '').length > limit,
-    html
+    length: fullHtml.length,
+    truncated: fullHtml.length > limit,
+    html: fullHtml.slice(0, limit)
   }};
 }})()"##
         );
@@ -412,8 +393,8 @@ impl NettoBridge {
     }
 
     pub async fn act(&self, tab_id: Option<&str>, steps: Vec<ActStep>, agent: &str) -> Result<Value> {
+        self.ensure_not_taken_over()?;
         let (target, session) = self.resolve_session(tab_id).await?;
-        self.reset_takeover();
         *self.active_agent.write().await = Some(agent.to_string());
         self.ensure_overlay(&session, agent, "Executing browser steps")
             .await?;
@@ -444,9 +425,13 @@ impl NettoBridge {
                 other => format!("Action: {other}"),
             };
 
-            self.notify_browser_control(true, agent, &action_label, tab_id)
-                .await;
-            self.emit("action", agent, &action_label, Some(target.id.clone()), Some(target.url.clone()));
+            self.emit(
+                "action",
+                agent,
+                &action_label,
+                Some(target.id.clone()),
+                Some(target.url.clone()),
+            );
 
             let step_json = serde_json::to_string(&json!({
                 "action": step.action,
@@ -593,17 +578,37 @@ impl NettoBridge {
     }
 
     pub async fn eval_js(&self, tab_id: Option<&str>, expression: &str, agent: &str) -> Result<Value> {
+        self.ensure_not_taken_over()?;
         let (target, session) = self.resolve_session(tab_id).await?;
-        let _ = self.ensure_overlay(&session, agent, "Running fast page script").await;
+        let _ = self
+            .ensure_overlay(&session, agent, "Running fast page script")
+            .await;
         self.check_takeover(&session).await?;
-        self.emit("action", agent, "Eval JS", Some(target.id.clone()), Some(target.url.clone()));
+        self.emit(
+            "action",
+            agent,
+            "Eval JS",
+            Some(target.id.clone()),
+            Some(target.url.clone()),
+        );
         let value = session.eval_json(expression).await?;
         Ok(json!({ "ok": true, "targetId": target.id, "value": value }))
     }
 
-    pub async fn screenshot(&self, tab_id: Option<&str>, full_page: bool, agent: &str) -> Result<Value> {
+    pub async fn screenshot(
+        &self,
+        tab_id: Option<&str>,
+        full_page: bool,
+        agent: &str,
+    ) -> Result<Value> {
         let (target, session) = self.resolve_session(tab_id).await?;
-        self.emit("action", agent, "Capture screenshot", Some(target.id.clone()), Some(target.url.clone()));
+        self.emit(
+            "action",
+            agent,
+            "Capture screenshot",
+            Some(target.id.clone()),
+            Some(target.url.clone()),
+        );
         let res = session
             .send(
                 "Page.captureScreenshot",
@@ -629,13 +634,44 @@ impl NettoBridge {
 
     pub async fn release_control(&self, tab_id: Option<&str>) -> Result<Value> {
         *self.active_agent.write().await = None;
-        self.notify_browser_control(false, "", "Idle", tab_id).await;
-        self.emit("release", "Netto Agent", "Released control", tab_id.map(str::to_string), None);
+        self.emit(
+            "release",
+            "Netto Agent",
+            "Released control",
+            tab_id.map(str::to_string),
+            None,
+        );
         if let Ok((_, session)) = self.resolve_session(tab_id).await {
             let _ = session
                 .eval_json("window.__nettoAgent && window.__nettoAgent.release()")
                 .await;
         }
         Ok(json!({ "ok": true }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn takeover_blocks_subsequent_calls_until_explicit_resume() {
+        let bridge = NettoBridge::new(1);
+        bridge.trigger_takeover("escape_pressed").await;
+
+        for res in [
+            bridge.open_tab("https://example.com", true, "Agent").await,
+            bridge.navigate("https://example.com", None, "Agent").await,
+            bridge.snapshot(None, 1000, 10, "Agent").await,
+            bridge.act(None, vec![], "Agent").await,
+            bridge.eval_js(None, "1+1", "Agent").await,
+        ] {
+            let err = res.unwrap_err().to_string();
+            assert!(err.contains("USER_TAKEOVER"), "unexpected error: {err}");
+        }
+
+        let resumed = bridge.resume_control().await;
+        assert_eq!(resumed["takenOver"], json!(false));
+        assert!(bridge.ensure_not_taken_over().is_ok());
     }
 }

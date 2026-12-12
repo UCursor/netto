@@ -202,12 +202,9 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
     cursor.classList.remove('active');
     targetBox.classList.remove('active');
     try {
-      fetch('http://127.0.0.1:47910/api/takeover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: location.href, reason: 'user_takeover' }),
-        keepalive: true
-      }).catch(() => {});
+      if (typeof window.__nettoTakeover === 'function') {
+        window.__nettoTakeover(JSON.stringify({ url: location.href, reason: 'user_takeover' }));
+      }
     } catch (_) {}
   }
 
