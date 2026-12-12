@@ -255,7 +255,7 @@
  
  // Hardcode these constants to avoid dependences on //chrome and //content.
  const char kChromeUIScheme[] = "chrome";
-+const char kHeliumUIScheme[] = "helium";
++const char kHeliumUIScheme[] = "netto";
  const char kDevToolsScheme[] = "devtools";
  const char kChromeUIDefaultHost[] = "version";
  const char kViewSourceScheme[] = "view-source";
@@ -322,7 +322,7 @@
           client_->GetBuiltinsToProvideAsUserTypes()) {
 -      AddBuiltinMatch(url, std::u16string(), styles);
 +      DCHECK(url.starts_with(u"chrome://"));
-+      AddBuiltinMatch(std::u16string(url).replace(0, 6, u"helium"),
++      AddBuiltinMatch(std::u16string(url).replace(0, 6, u"netto"),
 +                      std::u16string(), styles);
      }
    } else {
@@ -371,8 +371,8 @@
      const protocol = new URL(normalizeURL(data.tab.url)).protocol;
 -    if (protocol === 'chrome:') {
 -      this.$.secondaryTextInner.prepend(document.createTextNode('chrome://'));
-+    if (protocol === 'chrome:' || protocol === 'helium:') {
-+      this.$.secondaryTextInner.prepend(document.createTextNode('helium://'));
++    if (protocol === 'chrome:' || protocol === 'netto:') {
++      this.$.secondaryTextInner.prepend(document.createTextNode('netto://'));
      }
    }
  

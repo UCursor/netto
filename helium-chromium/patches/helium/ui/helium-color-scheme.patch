@@ -331,7 +331,7 @@
  
    --cr-fallback-color-disabled-background: rgba(
        var(--cr-fallback-color-on-surface-rgb), .12);
-@@ -308,12 +309,12 @@ html[webui-refresh-2026] {
+@@ -308,39 +309,39 @@ html[webui-refresh-2026] {
    html {
      /* Colors */
      --cr-fallback-color-outline: rgb(142, 145, 143);
@@ -341,21 +341,26 @@
 -    --cr-fallback-color-on-primary-container: rgb(211, 227, 253);
 -    --cr-fallback-color-secondary-container: rgb(0, 74, 119);
 -    --cr-fallback-color-on-secondary-container: rgb(194, 231, 255);
+-    --cr-fallback-color-neutral-container: rgb(40, 40, 40);
+-    --cr-fallback-color-neutral-outline: rgb(117, 117, 117);
+-    --cr-fallback-color-surface: rgb(31, 31, 31);
+-    --cr-fallback-color-surface1: rgb(39, 40, 42);
+-    --cr-fallback-color-surface2: rgb(45, 47, 49);
+-    --cr-fallback-color-surface3: rgb(51, 52, 56);
+-    --cr-fallback-color-surface4: rgb(52, 54, 58);
+-    --cr-fallback-color-surface5: rgb(56, 58, 62);
 +    --cr-fallback-color-primary: var(--google-blue-400);
 +    --cr-fallback-color-on-primary: var(--google-blue-900);
 +    --cr-fallback-color-primary-container: var(--helium-blue);
 +    --cr-fallback-color-on-primary-container: var(--google-blue-100);
 +    --cr-fallback-color-secondary-container: var(--google-blue-800);
 +    --cr-fallback-color-on-secondary-container: var(--google-blue-500);
--    --cr-fallback-color-neutral-container: rgb(40, 40, 40);
--    --cr-fallback-color-neutral-outline: rgb(117, 117, 117);
--    --cr-fallback-color-surface: rgb(31, 31, 31);
 +    --cr-fallback-color-neutral-container: rgb(11, 11, 16);
 +    --cr-fallback-color-neutral-outline: rgb(50, 54, 74);
 +    --cr-fallback-color-surface: rgb(0, 0, 0);
-@@ -323,24 +324,24 @@ html[webui-refresh-2026] {
--    --cr-fallback-color-surface4: rgb(52, 54, 58);
--    --cr-fallback-color-surface5: rgb(56, 58, 62);
++    --cr-fallback-color-surface1: rgb(6, 6, 10);
++    --cr-fallback-color-surface2: rgb(10, 10, 16);
++    --cr-fallback-color-surface3: rgb(14, 15, 22);
 +    --cr-fallback-color-surface4: rgb(17, 18, 26);
 +    --cr-fallback-color-surface5: rgb(23, 25, 36);
      --cr-fallback-color-on-surface-rgb: 227, 227, 227;

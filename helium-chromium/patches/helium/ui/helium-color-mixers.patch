@@ -348,7 +348,7 @@
    mixer[kColorNewTabPageBorder] = {ui::kColorSysBaseContainer};
    mixer[kColorNewTabPageButtonBackground] = {ui::kColorSysTonalContainer};
    mixer[kColorNewTabPageButtonBackgroundHovered] = {
-@@ -73,6 +77,15 @@ void AddMaterialNewTabPageColorMixer(ui:
+@@ -73,6 +75,15 @@ void AddMaterialNewTabPageColorMixer(ui:
      mixer[kColorNewTabPageMostVisitedTileBackground] = {
          ui::kColorSysSurfaceVariant};
    }

@@ -54,7 +54,7 @@ function selectLayout(btn, persist) {
   previewLabel.textContent = LAYOUT_LABELS[layoutKey] || 'Vertical OLED'
 
   if (persist) {
-    sendWithPromise('setPref', 'layout', prefVal).catch(() => {})
+    sendWithPromise('setPref', 'browser.layout', prefVal).catch(() => {})
     statusMsg.textContent = `${LAYOUT_LABELS[layoutKey]} selected.`
   }
 }
@@ -111,8 +111,10 @@ if (hasChromeWebUI) {
       if (typeof prefs['services.enabled'] === 'boolean') {
         cloudToggle.checked = prefs['services.enabled']
       }
-      if (typeof prefs.layout === 'number') {
-        const match = layoutButtons.find((b) => Number(b.dataset.prefValue) === prefs.layout)
+      if (typeof prefs['browser.layout'] === 'number') {
+        const match = layoutButtons.find(
+          (b) => Number(b.dataset.prefValue) === prefs['browser.layout'],
+        )
         if (match) selectLayout(match, false)
       }
     })
