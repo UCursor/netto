@@ -1,176 +1,193 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>Netto Panel</title>
+    <meta name="theme-color" content="#000000" />
+    <title>Netto Assistant</title>
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
-    <header id="control-strip" class="strip" role="banner" data-state="offline">
-      <div class="strip-beam" aria-hidden="true"></div>
-      <div class="strip-inner">
-        <div class="strip-left">
-          <span id="status-dot" class="status-dot" aria-hidden="true"></span>
-          <div class="tab-meta">
-            <span id="tab-title" class="tab-title">No active tab</span>
-            <span id="agent-state" class="agent-state">Bridge offline</span>
-          </div>
+    <header class="topbar">
+      <div class="brand-block">
+        <img src="icons/icon-48.png" width="24" height="24" alt="" class="brand-icon" />
+        <div class="brand-copy">
+          <h1>Netto</h1>
+          <p id="tab-title" class="page-title" title="">No active page</p>
         </div>
-
-        <div class="strip-actions" role="toolbar" aria-label="Browser bridge controls">
-          <div class="segmented" role="group" aria-label="Fast page inspection">
-            <button id="btn-context" type="button" class="seg-btn" title="Send fast DOM snapshot into chatbar">
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.35" />
-                <path d="M5 6h6M5 9h4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
-              </svg>
-              <span>Context</span>
-            </button>
-
-            <button id="btn-code" type="button" class="seg-btn" title="Inspect page HTML and send into chatbar">
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M5.5 4.5 2.5 8l3 3.5M10.5 4.5 13.5 8l-3 3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span>Code</span>
-            </button>
-
-            <button id="btn-snap" type="button" class="seg-btn" title="Capture on-demand screenshot">
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <rect x="2" y="3.5" width="12" height="9" rx="1.8" stroke="currentColor" stroke-width="1.35" />
-                <circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.35" />
-              </svg>
-              <span>Snap</span>
-            </button>
-          </div>
-
-          <button id="btn-takeover" type="button" class="sh-btn sh-btn-destructive" hidden>Take Over</button>
-          <button id="btn-resume" type="button" class="sh-btn sh-btn-primary" hidden>Resume</button>
-
-          <button
-            id="btn-settings"
-            type="button"
-            class="sh-btn sh-btn-ghost sh-btn-icon"
-            aria-label="Panel settings"
-            aria-expanded="false"
-            aria-controls="settings-popover"
-          >
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.35" />
-              <path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
-            </svg>
-          </button>
-        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-new-chat" class="icon-button" type="button" aria-label="New chat" title="New chat">
+          <span class="material-symbols" aria-hidden="true">add</span>
+        </button>
+        <button id="btn-connections" class="icon-button" type="button" aria-label="Connections" title="Connections">
+          <span class="material-symbols" aria-hidden="true">settings</span>
+        </button>
       </div>
     </header>
 
-    <section id="settings-popover" class="sh-card popover" hidden aria-label="Connection settings">
-      <div class="popover-head">
-        <div>
-          <h2 class="popover-title">Bridge Connection</h2>
-          <p class="popover-desc">Authenticated loopback transport to Netto's Rust CDP daemon.</p>
+    <div id="connection-line" class="connection-line" data-state="needs-setup" role="status" aria-live="polite">
+      <span class="connection-dot" aria-hidden="true"></span>
+      <span id="connection-copy">Connect a model to start</span>
+      <button id="btn-connect" class="text-button" type="button">Connect</button>
+      <button id="btn-takeover" class="text-button takeover-button" type="button" hidden>Take over</button>
+      <button id="btn-resume" class="text-button" type="button" hidden>Resume agent</button>
+    </div>
+
+    <main class="chat-layout">
+      <section id="empty-state" class="empty-state" aria-label="New conversation">
+        <img src="icons/icon-48.png" width="28" height="28" alt="" class="empty-mark" />
+        <h2>What can I help with?</h2>
+        <p>Ask about this page, or switch to Agent when you want Netto to interact with it.</p>
+        <button id="btn-suggest-summary" class="suggestion" type="button">
+          <span class="material-symbols" aria-hidden="true">visibility</span>
+          <span>Summarize this page</span>
+          <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
+        </button>
+      </section>
+
+      <section id="messages" class="messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text"></section>
+      <div id="activity-row" class="activity-row" role="status" aria-live="polite" hidden>
+        <span class="activity-spinner" aria-hidden="true"></span>
+        <span id="activity-copy">Working</span>
+      </div>
+
+      <form id="chat-form" class="composer" autocomplete="off">
+        <div id="context-preview" class="context-preview" hidden>
+          <span class="material-symbols" aria-hidden="true">visibility</span>
+          <span id="context-label">Page context attached</span>
+          <button id="btn-remove-context" class="icon-button small-icon" type="button" aria-label="Remove page context" title="Remove page context">
+            <span class="material-symbols" aria-hidden="true">close</span>
+          </button>
         </div>
-        <span id="cfg-health" class="sh-badge">Checking</span>
-      </div>
-
-      <div class="sh-separator"></div>
-
-      <div class="field">
-        <label class="sh-label" for="cfg-token">Agent Bearer Token</label>
-        <input id="cfg-token" class="sh-input" type="password" placeholder="Paste NETTO_AGENT_TOKEN" autocomplete="off" />
-      </div>
-
-      <div class="field-grid">
-        <div class="field">
-          <label class="sh-label" for="cfg-panel-url">OLED Panel Proxy</label>
-          <input id="cfg-panel-url" class="sh-input" type="url" value="http://127.0.0.1:47912" />
-        </div>
-        <div class="field">
-          <label class="sh-label" for="cfg-agent-url">Rust Agent API</label>
-          <input id="cfg-agent-url" class="sh-input" type="url" value="http://127.0.0.1:47910" />
-        </div>
-      </div>
-
-      <div class="popover-footer">
-        <span class="kbd-hint"><kbd>Esc</kbd> halts active agent</span>
-        <button id="btn-save-cfg" type="button" class="sh-btn sh-btn-primary">Save &amp; Connect</button>
-      </div>
-
-      <p class="attribution">
-        Unofficial OLED panel derived from open-source T3 Code (MIT). Not affiliated with T3 Tools, Inc.
-      </p>
-    </section>
-
-    <section id="snap-drawer" class="snap-drawer" hidden aria-label="Captured screenshot">
-      <div class="snap-header">
-        <span id="snap-label" class="snap-label">Screenshot captured</span>
-        <div class="snap-actions">
-          <button id="btn-snap-copy" type="button" class="sh-btn sh-btn-secondary">Copy</button>
-          <button id="btn-snap-close" type="button" class="sh-btn sh-btn-ghost">Close</button>
-        </div>
-      </div>
-      <div id="snap-slot" class="snap-slot"></div>
-    </section>
-
-    <main class="viewport">
-      <iframe
-        id="t3-frame"
-        class="t3-frame"
-        title="Netto Agent Workspace"
-        allow="clipboard-read; clipboard-write"
-        hidden
-      ></iframe>
-
-      <div id="offline-view" class="offline-stage">
-        <div class="dot-grid" aria-hidden="true"></div>
-        <div class="spotlight-card" id="spotlight-card">
-          <div class="card-brand">
-            <img src="icons/icon-128.png" width="36" height="36" alt="Netto" class="offline-logo" />
-            <div>
-              <h1>Netto Agent Panel</h1>
-              <p class="offline-kicker">OLED Workspace · Rust CDP Bridge</p>
+        <div class="composer-shell">
+          <textarea id="prompt-input" rows="1" aria-label="Message Netto" placeholder="Ask about this page…"></textarea>
+          <div class="composer-footer">
+            <div class="composer-left">
+              <button id="btn-context-menu" class="icon-button attach-button" type="button" aria-label="Add page context" aria-expanded="false" aria-controls="context-menu" title="Add page context">
+                <span class="material-symbols" aria-hidden="true">attach_file</span>
+              </button>
+              <label class="select-wrap mode-select-wrap" aria-label="Chat mode">
+                <select id="mode-picker">
+                  <option value="ask">Ask</option>
+                  <option value="agent">Agent</option>
+                </select>
+                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+              </label>
+            </div>
+            <div class="composer-right">
+              <label class="select-wrap model-select-wrap" aria-label="Model">
+                <select id="model-picker" disabled>
+                  <option value="">Choose model</option>
+                </select>
+                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+              </label>
+              <button id="btn-send" class="send-button" type="submit" aria-label="Send message" title="Send message">
+                <span class="material-symbols" aria-hidden="true">arrow_upward</span>
+              </button>
+              <button id="btn-stop" class="send-button stop-button" type="button" aria-label="Stop response" title="Stop response" hidden>
+                <span class="material-symbols" aria-hidden="true">stop</span>
+              </button>
             </div>
           </div>
-
-          <p class="offline-sub">
-            Start the local Rust daemon and debranded OLED workspace to attach instant DOM snapshots, page code inspection, and live agent cursor control.
-          </p>
-
-          <div class="cmd-wrap">
-            <code class="cmd-box">.\scripts\start-netto-panel.ps1</code>
-            <button id="btn-copy-cmd" type="button" class="sh-btn sh-btn-ghost" title="Copy command">Copy</button>
-          </div>
-
-          <div class="cap-grid">
-            <div class="cap-item">
-              <span class="cap-title">DOM-first</span>
-              <span class="cap-desc">&lt;15ms snapshots</span>
-            </div>
-            <div class="cap-item">
-              <span class="cap-title">Virtual Cursor</span>
-              <span class="cap-desc">Shadow DOM HUD</span>
-            </div>
-            <div class="cap-item">
-              <span class="cap-title">Instant Stop</span>
-              <span class="cap-desc">Esc / Take Over</span>
-            </div>
-          </div>
-
-          <div class="offline-actions">
-            <button id="btn-retry" type="button" class="beam-cta">
-              <span class="beam-cta-inner">Connect Workspace</span>
-            </button>
-            <button id="btn-open-cfg" type="button" class="sh-btn sh-btn-secondary">Token Settings</button>
-          </div>
-
-          <p id="offline-error" class="offline-error" role="status" aria-live="polite"></p>
         </div>
-      </div>
+        <div id="context-menu" class="context-menu" hidden>
+          <button id="btn-add-page-context" type="button">
+            <span class="material-symbols" aria-hidden="true">visibility</span>
+            <span><strong>Read current page</strong><small>Headings, text, and interactive elements</small></span>
+          </button>
+          <button id="btn-add-page-code" type="button">
+            <span class="material-symbols" aria-hidden="true">code</span>
+            <span><strong>Inspect page HTML</strong><small>Attach a compact HTML snapshot</small></span>
+          </button>
+        </div>
+        <p class="composer-hint">Enter to send <span aria-hidden="true">·</span> Shift+Enter for a new line</p>
+      </form>
     </main>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <dialog id="connection-dialog" class="connection-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-shell">
+        <header class="dialog-header">
+          <div>
+            <h2 id="dialog-title">Connections</h2>
+            <p>Choose a model provider and connect Netto’s local browser agent.</p>
+          </div>
+          <button id="btn-close-dialog" class="icon-button" type="button" aria-label="Close connections">
+            <span class="material-symbols" aria-hidden="true">close</span>
+          </button>
+        </header>
 
+        <section class="settings-section" aria-labelledby="provider-heading">
+          <div class="section-heading">
+            <h3 id="provider-heading">AI provider</h3>
+            <span id="provider-state" class="section-state">Not connected</span>
+          </div>
+          <label class="field">
+            <span>Provider</span>
+            <span class="select-wrap settings-select-wrap">
+              <select id="provider-picker">
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="ollama">Ollama (local)</option>
+              </select>
+              <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+            </span>
+          </label>
+          <label class="field" id="api-key-field">
+            <span>API key</span>
+            <input id="api-key-input" type="password" autocomplete="off" placeholder="Paste your provider API key" />
+          </label>
+          <label class="field" id="endpoint-field" hidden>
+            <span>Ollama address</span>
+            <input id="endpoint-input" type="url" inputmode="url" placeholder="http://localhost:11434" />
+            <small class="field-hint">If Ollama rejects the panel, set <code>OLLAMA_ORIGINS=chrome-extension://*</code> and restart Ollama.</small>
+          </label>
+          <div class="field">
+            <span>Model</span>
+            <div class="model-config-row">
+              <span class="select-wrap settings-select-wrap model-config-select">
+                <select id="model-settings-picker">
+                  <option value="">Load models</option>
+                </select>
+                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+              </span>
+              <button id="btn-refresh-models" class="outline-button icon-button" type="button" aria-label="Refresh model list" title="Refresh model list">
+                <span class="material-symbols" aria-hidden="true">refresh</span>
+              </button>
+            </div>
+          </div>
+          <button id="btn-test-provider" class="outline-button test-button" type="button">Test provider</button>
+          <p id="provider-note" class="field-note" role="status" aria-live="polite">API keys stay in this browser profile and are sent directly to the selected provider.</p>
+        </section>
+
+        <section class="settings-section browser-section" aria-labelledby="browser-heading">
+          <div class="section-heading">
+            <h3 id="browser-heading">Netto browser</h3>
+            <span id="browser-state" class="section-state">Not connected</span>
+          </div>
+          <label class="field">
+            <span>Agent address</span>
+            <input id="agent-url-input" type="url" inputmode="url" value="http://127.0.0.1:47910" />
+          </label>
+          <label class="field">
+            <span>Agent token</span>
+            <input id="agent-token-input" type="password" autocomplete="off" placeholder="Paste the token from netto-agent" />
+          </label>
+          <div class="browser-tools-row">
+            <p id="browser-note" class="field-note" role="status" aria-live="polite">Start the local agent to enable browser actions.</p>
+            <button id="btn-test-browser" class="outline-button" type="button">Test</button>
+          </div>
+        </section>
+
+        <footer class="dialog-footer">
+          <button id="btn-save-connections" class="primary-button" type="button">Save connections</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="panel.js"></script>
   </body>
 </html>

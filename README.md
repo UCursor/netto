@@ -9,8 +9,22 @@ True OLED, privacy-first Chromium browser forked from `imputnet/helium` and `imp
 - **Privacy Hardening:** Keeps bundled uBlock Origin + Helium fingerprint noise protection while stripping upstream `imputnet` / `helium.computer` cloud/updater endpoints by default.
 - **Rust Workspace (`crates/`):**
   - `crates/netto-core`: Fast local bang router, tracking-parameter stripper, cloud host blocker, and WCAG-verified OLED palette tokens (mirrored into Chromium `build/rust` `cxx` FFI at `helium-chromium/chromium/chrome/browser/netto/`).
-  - `crates/netto-agent`: Native Rust CDP + DOM-first bridge, virtual agent cursor overlay, and MCP server ready for Phase 2 T3 sidebar wiring.
+  - `crates/netto-agent`: Native Rust CDP + DOM-first bridge, virtual agent cursor overlay, authenticated local HTTP/MCP API, and the standalone browser assistant backend used by the side panel.
   - `crates/netto-cli`: Icon/branding generator (`netto-cli brand`) and full fork verifier (`netto-cli verify`).
+
+## Netto Assistant Side Panel
+The `sidepanel/` MV3 extension is a standalone T3-style assistant. It streams directly from OpenAI, Anthropic, Gemini, or a local Ollama server, and in **Agent** mode it calls the authenticated `netto-agent` MCP tools to read and control Netto tabs. No T3 Code installation or cloud account is required beyond the model provider you choose.
+
+```powershell
+# Build/start the local agent and launch Netto (or Chrome/Edge) with the side panel
+.\scripts\start-netto-panel.ps1 -LaunchBrowser
+
+# Then open the panel (Ctrl+Shift+E), click Connections, paste the token printed
+# by the launcher, choose a provider/model, and Save connections.
+```
+
+For Ollama, allow the extension origin before testing: set `OLLAMA_ORIGINS=chrome-extension://*` and restart Ollama.
+
 
 ## Local Commands (< 1 GB Disk)
 ```powershell

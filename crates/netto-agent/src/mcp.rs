@@ -312,7 +312,7 @@ async fn dispatch_tool(bridge: &Arc<NettoBridge>, params: Value) -> Result<Value
     }))
 }
 
-/// Runs MCP over stdio (JSON-RPC newline-delimited) for CLI / T3 Code agent providers.
+/// Runs MCP over stdio (JSON-RPC newline-delimited) for CLI and external agent providers.
 pub async fn run_stdio_mcp(bridge: Arc<NettoBridge>) -> Result<()> {
     let stdin = tokio::io::stdin();
     let mut stdout = tokio::io::stdout();
