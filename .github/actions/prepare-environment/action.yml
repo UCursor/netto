@@ -6,6 +6,42 @@ runs:
     - name: Record job start
       shell: pwsh
       run: '"HELIUM_JOB_STARTED_AT=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" >> $env:GITHUB_ENV'
+    - name: Free disk space on GitHub-hosted runner
+      if: runner.environment == 'github-hosted'
+      shell: pwsh
+      run: |
+        Write-Host "Disk space before cleanup:"
+        Get-PSDrive C,D -ErrorAction SilentlyContinue | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
+        $targets = @(
+          'C:\Android',
+          'C:\Miniconda',
+          'C:\Strawberry',
+          'C:\msys64',
+          'C:\SeleniumWebDrivers',
+          'C:\rtools44',
+          'C:\rtools45',
+          'C:\ghc',
+          'C:\julia',
+          'C:\Program Files\PostgreSQL',
+          'C:\Program Files\MySQL',
+          'C:\Program Files\MongoDB',
+          'C:\Program Files\dotnet',
+          'C:\Program Files\Microsoft SDKs\Azure',
+          'C:\Program Files\LLVM',
+          'C:\Program Files\Java',
+          'C:\Program Files\Eclipse Adoptium',
+          'C:\Program Files (x86)\Android',
+          'C:\Users\runneradmin\.rustup',
+          'C:\Users\runneradmin\.cargo',
+          'C:\ProgramData\chocolatey\lib'
+        )
+        foreach ($t in $targets) {
+          if (Test-Path $t) {
+            cmd /c "rmdir /s /q `"$t`"" 2>$null
+          }
+        }
+        Write-Host "Disk space after cleanup:"
+        Get-PSDrive C,D -ErrorAction SilentlyContinue | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
     - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
@@ -16,10 +52,16 @@ runs:
         if (Test-Path "${env:ProgramFiles(x86)}\Windows Kits\10\Include\10.0.28000.0\um\Windows.h") { exit 0 }
         Invoke-WebRequest 'https://go.microsoft.com/fwlink/?linkid=2370315' -OutFile "$env:RUNNER_TEMP\winsdksetup.exe"
         $installer = Start-Process "$env:RUNNER_TEMP\winsdksetup.exe" -ArgumentList '/quiet', '/norestart', '/features', '+' -Wait -PassThru
+        Remove-Item "$env:RUNNER_TEMP\winsdksetup.exe" -Force -ErrorAction SilentlyContinue
         if ($installer.ExitCode -notin @(0, 3010)) { throw "Windows SDK installation failed: $($installer.ExitCode)" }
     - name: Init
       shell: pwsh
-      run: Copy-Item -Path . -Destination "C:\helium-windows" -Recurse
+      run: |
+        Copy-Item -Path . -Destination "C:\helium-windows" -Recurse
+        if (Test-Path "D:\") {
+          New-Item -ItemType Directory -Force -Path "C:\helium-windows\build", "D:\netto-download-cache" | Out-Null
+          cmd /c 'mklink /J "C:\helium-windows\build\download_cache" "D:\netto-download-cache"'
+        }
     - name: Set up Node.js 24
       uses: actions/setup-node@v4
       with:

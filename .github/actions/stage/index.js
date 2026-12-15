@@ -4,6 +4,7 @@ const exec = require('@actions/exec');
 const {DefaultArtifactClient} = require('@actions/artifact');
 const glob = require('@actions/glob');
 
+const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
@@ -20,12 +21,15 @@ async function run() {
 
     const artifact = new DefaultArtifactClient();
     const artifactName = arm ? 'build-artifact-arm64' : 'build-artifact-x86_64';
+    const artifactDir = fs.existsSync('D:\\') ? 'D:\\netto-stage' : 'C:\\helium-windows';
+    const artifactZip = path.join(artifactDir, 'artifacts.zip');
     if (from_artifact && !upload_final) {
+        fs.mkdirSync(artifactDir, {recursive: true});
         const artifactInfo = await artifact.getArtifact(artifactName);
-        await artifact.downloadArtifact(artifactInfo.artifact.id, {path: 'C:\\helium-windows\\build'});
-        await exec.exec('7z', ['x', 'C:\\helium-windows\\build\\artifacts.zip',
+        await artifact.downloadArtifact(artifactInfo.artifact.id, {path: artifactDir});
+        await exec.exec('7z', ['x', artifactZip,
             '-oC:\\helium-windows\\build', '-y']);
-        await io.rmRF('C:\\helium-windows\\build\\artifacts.zip');
+        await io.rmRF(artifactZip);
     }
 
     const args = ['build.py', '--ci', String(started_at)]
@@ -98,7 +102,8 @@ async function run() {
     core.setOutput('package_here', package_here);
 
     if (!package_here && core.getBooleanInput('save_artifact')) {
-        await exec.exec('7z', ['a', '-tzip', 'C:\\helium-windows\\artifacts.zip',
+        fs.mkdirSync(artifactDir, {recursive: true});
+        await exec.exec('7z', ['a', '-tzip', artifactZip,
             'C:\\helium-windows\\build\\src', '-mx=3', '-mtc=on'], {ignoreReturnCode: true});
         for (let i = 0; i < 5; ++i) {
             try {
@@ -107,8 +112,8 @@ async function run() {
                 // ignored
             }
             try {
-                await artifact.uploadArtifact(artifactName, ['C:\\helium-windows\\artifacts.zip'],
-                    'C:\\helium-windows', { retentionDays: 4, compressionLevel: 0 });
+                await artifact.uploadArtifact(artifactName, [artifactZip],
+                    artifactDir, { retentionDays: 4, compressionLevel: 0 });
                 break;
             } catch (e) {
                 console.error(`Upload artifact failed: ${e}`);
