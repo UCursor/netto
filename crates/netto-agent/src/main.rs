@@ -2,6 +2,7 @@ mod bridge;
 mod cdp;
 mod mcp;
 mod overlay;
+mod safety;
 mod server;
 
 use crate::bridge::NettoBridge;
@@ -21,27 +22,16 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Command {
-    /// Run the authenticated local HTTP/WS/MCP daemon
+    /// Run the local HTTP/WS/MCP daemon (auto-connects with Netto browser UI; optional --token for external callers)
     Serve {
         #[arg(long, env = "NETTO_AGENT_PORT", alias = "bridge-port", default_value_t = 47910)]
         port: u16,
-        /// Optional bearer token (generated randomly at startup if omitted)
+        /// Optional bearer token for external non-browser callers (not needed by Netto side panel)
         #[arg(long, env = "NETTO_AGENT_TOKEN")]
         token: Option<String>,
     },
     /// Run MCP JSON-RPC over stdio
     Mcp,
-}
-
-fn generate_token() -> Result<String> {
-    let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("CSPRNG failure: {e}"))?;
-    let mut hex = String::with_capacity(64);
-    for b in bytes {
-        use std::fmt::Write;
-        let _ = write!(hex, "{b:02x}");
-    }
-    Ok(hex)
 }
 
 #[tokio::main]
@@ -59,10 +49,10 @@ async fn main() -> Result<()> {
                         .unwrap_or_else(|_| "netto_agent=info".into()),
                 )
                 .init();
-            let auth_token = match token.filter(|t| !t.trim().is_empty()) {
-                Some(t) => t,
-                None => generate_token()?,
-            };
+            let auth_token = token
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .unwrap_or_default();
             let bridge = NettoBridge::new(cli.cdp_port);
             server::run_http_server(bridge, port, auth_token).await
         }

@@ -8,12 +8,12 @@
 #include "chrome/browser/ui/layout_constants.h"
 
 int GetGenericFrameRadius() {
-  return 8;
+  return 12;
 }
 
 #if !BUILDFLAG(IS_MAC)
 int GetSystemWindowRadius() {
-  return 8;
+  return 12;
 }
 #endif
 

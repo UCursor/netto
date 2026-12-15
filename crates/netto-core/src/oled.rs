@@ -1,5 +1,6 @@
-/// Single source of truth for Netto's true OLED dark palette (mirrored in Chromium
-/// `ref_color_mixer.cc` and `onboarding/` CSS).
+/// Single source of truth for Netto's Pure Black OLED + White Hollow palette
+/// and 12px squircle geometry (mirrored in Chromium `ref_color_mixer.cc`,
+/// `frame_corner_radius.cc`, `onboarding/` CSS, and `sidepanel/`).
 
 #[derive(Debug, Clone, Copy)]
 pub struct Rgb(pub u8, pub u8, pub u8);
@@ -13,21 +14,23 @@ pub struct OledPalette {
     pub border: Rgb,
     pub text_primary: Rgb,
     pub text_muted: Rgb,
-    pub cobalt_primary: Rgb,
-    pub cobalt_light: Rgb,
+    pub hollow_stroke: Rgb,
+    pub accent_white: Rgb,
+    pub corner_radius_px: u8,
 }
 
 impl OledPalette {
     pub const DEFAULT: Self = Self {
         canvas: Rgb(0x00, 0x00, 0x00),
-        surface: Rgb(0x08, 0x08, 0x0C),
-        elevated: Rgb(0x11, 0x12, 0x1A),
-        hover: Rgb(0x17, 0x19, 0x24),
-        border: Rgb(0x1F, 0x21, 0x2E),
-        text_primary: Rgb(0xF3, 0xF4, 0xF8),
-        text_muted: Rgb(0x94, 0x9B, 0xB3),
-        cobalt_primary: Rgb(0x3B, 0x4F, 0xE4),
-        cobalt_light: Rgb(0x70, 0x87, 0xFF),
+        surface: Rgb(0x08, 0x08, 0x08),
+        elevated: Rgb(0x11, 0x11, 0x11),
+        hover: Rgb(0x1A, 0x1A, 0x1D),
+        border: Rgb(0x26, 0x26, 0x29),
+        text_primary: Rgb(0xF4, 0xF4, 0xF5),
+        text_muted: Rgb(0x9A, 0x9A, 0xA2),
+        hollow_stroke: Rgb(0xE4, 0xE4, 0xE7),
+        accent_white: Rgb(0xFF, 0xFF, 0xFF),
+        corner_radius_px: 12,
     };
 }
 
@@ -63,6 +66,8 @@ mod tests {
         assert!(contrast_ratio(p.text_primary, p.elevated) >= 12.0);
         assert!(contrast_ratio(p.text_muted, p.canvas) >= 6.0);
         assert!(contrast_ratio(p.text_muted, p.surface) >= 5.5);
-        assert!(contrast_ratio(p.cobalt_light, p.canvas) >= 5.0);
+        assert!(contrast_ratio(p.hollow_stroke, p.canvas) >= 12.0);
+        assert!(contrast_ratio(p.accent_white, p.canvas) >= 20.0);
+        assert_eq!(p.corner_radius_px, 12);
     }
 }

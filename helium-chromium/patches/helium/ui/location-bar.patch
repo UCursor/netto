@@ -17,8 +17,8 @@
    }
 -  return gfx::RoundedCornersF(GetPreferredSize().height() / 2);
 +
-+  // location bar rounding is 8px and padding is 2px, so inner rounding is 6px
-+  return gfx::RoundedCornersF(6.0f);
++  // location bar squircle rounding is 12px and padding is 2px, so inner rounding is 10px
++  return gfx::RoundedCornersF(10.0f);
  }
  
  void IconLabelBubbleView::SetCornerRadii(const gfx::RoundedCornersF& radii) {
@@ -125,12 +125,12 @@
    const page_actions::PageActionViewParams page_action_params{
        .icon_size =
            GetLayoutConstant(LayoutConstant::kLocationBarTrailingIconSize),
-@@ -576,7 +601,7 @@ int LocationBarView::GetBorderRadius() c
+@@ -576,7 +601,6 @@ int LocationBarView::GetBorderRadius() c
  // static
  int LocationBarView::ComputeBorderRadius(gfx::Size size) {
-   return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+-  return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
 -      views::Emphasis::kMaximum, size);
-+      views::Emphasis::kHigh, size);
++  return 12;
  }
  
  // static

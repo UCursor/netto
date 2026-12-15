@@ -1,5 +1,8 @@
 use crate::cdp::{CdpPool, CdpSession, CdpTarget, TakeoverCallback};
-use crate::overlay::{AGENT_OVERLAY_BOOTSTRAP_JS, SNAPSHOT_JS};
+use crate::overlay::{
+    AGENT_OVERLAY_BOOTSTRAP_JS, PAGE_CODE_MARKDOWN_JS, PAGE_MARKDOWN_JS, SNAPSHOT_JS,
+};
+use crate::safety::{self, HelpCategory, HelpRequest, PAGE_SAFETY_SCAN_JS};
 use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -50,6 +53,7 @@ pub struct ActStep {
 pub struct NettoBridge {
     pub cdp: CdpPool,
     taken_over: Arc<AtomicBool>,
+    pending_help: RwLock<Option<HelpRequest>>,
     active_agent: RwLock<Option<String>>,
     events_tx: broadcast::Sender<AgentEvent>,
 }
@@ -60,6 +64,7 @@ impl NettoBridge {
         Arc::new(Self {
             cdp: CdpPool::new(cdp_port),
             taken_over: Arc::new(AtomicBool::new(false)),
+            pending_help: RwLock::new(None),
             active_agent: RwLock::new(None),
             events_tx,
         })
@@ -122,12 +127,36 @@ impl NettoBridge {
 
     pub async fn trigger_takeover(&self, reason: &str) {
         self.taken_over.store(true, Ordering::SeqCst);
+        *self.pending_help.write().await = None;
         *self.active_agent.write().await = None;
         self.emit("takeover", "User", reason, None, None);
     }
 
+    pub async fn trigger_needs_help(&self, req: HelpRequest, session: Option<&CdpSession>) {
+        self.taken_over.store(true, Ordering::SeqCst);
+        *self.pending_help.write().await = Some(req.clone());
+        *self.active_agent.write().await = None;
+        if let Some(sess) = session {
+            let _ = sess.eval_json(AGENT_OVERLAY_BOOTSTRAP_JS).await;
+            if let Ok(reason_json) = serde_json::to_string(&req.reason) {
+                let call = format!(
+                    "window.__nettoAgent && window.__nettoAgent.needsHelp({reason_json})"
+                );
+                let _ = sess.eval_json(&call).await;
+            }
+        }
+        self.emit(
+            "needs_help",
+            "Netto Safety",
+            &req.message,
+            None,
+            Some(req.url),
+        );
+    }
+
     pub async fn resume_control(&self) -> Value {
         self.taken_over.store(false, Ordering::SeqCst);
+        *self.pending_help.write().await = None;
         self.emit("resume", "User", "Resumed agent control", None, None);
         json!({ "ok": true, "takenOver": false })
     }
@@ -135,9 +164,11 @@ impl NettoBridge {
     pub async fn status(&self) -> Value {
         let tabs = self.list_tabs().await.unwrap_or_default();
         let active_agent = self.active_agent.read().await.clone();
+        let pending_help = self.pending_help.read().await.clone();
         json!({
             "ok": true,
             "takenOver": self.taken_over.load(Ordering::SeqCst),
+            "pendingHelp": pending_help,
             "activeAgent": active_agent,
             "tabCount": tabs.len(),
             "tabs": tabs
@@ -163,6 +194,10 @@ impl NettoBridge {
 
     pub async fn open_tab(&self, url: &str, activate: bool, agent: &str) -> Result<Value> {
         self.ensure_not_taken_over()?;
+        if let Some(req) = safety::check_url_restriction(url) {
+            self.trigger_needs_help(req.clone(), None).await;
+            return Err(anyhow!("NEEDS_USER_HELP: {}", req.message));
+        }
         *self.active_agent.write().await = Some(agent.to_string());
         self.emit(
             "action",
@@ -200,6 +235,10 @@ impl NettoBridge {
 
     pub async fn navigate(&self, url: &str, tab_id: Option<&str>, agent: &str) -> Result<Value> {
         self.ensure_not_taken_over()?;
+        if let Some(req) = safety::check_url_restriction(url) {
+            self.trigger_needs_help(req.clone(), None).await;
+            return Err(anyhow!("NEEDS_USER_HELP: {}", req.message));
+        }
         *self.active_agent.write().await = Some(agent.to_string());
         self.emit(
             "action",
@@ -216,6 +255,10 @@ impl NettoBridge {
 
     pub async fn download(&self, url: &str, filename: Option<&str>, agent: &str) -> Result<Value> {
         self.ensure_not_taken_over()?;
+        if let Some(req) = safety::check_url_restriction(url) {
+            self.trigger_needs_help(req.clone(), None).await;
+            return Err(anyhow!("NEEDS_USER_HELP: {}", req.message));
+        }
         *self.active_agent.write().await = Some(agent.to_string());
         self.emit(
             "action",
@@ -392,9 +435,92 @@ impl NettoBridge {
         Ok(json!({ "targetId": target.id, "code": result }))
     }
 
+    async fn scan_session_safety(&self, session: &CdpSession, url: &str) -> Option<HelpRequest> {
+        if let Some(req) = safety::check_url_restriction(url) {
+            return Some(req);
+        }
+        let scan = session.eval_json(PAGE_SAFETY_SCAN_JS).await.ok()?;
+        if scan.get("blocked").and_then(|v| v.as_bool()) != Some(true) {
+            return None;
+        }
+        let cat = match scan.get("category").and_then(|v| v.as_str()) {
+            Some("captcha") => HelpCategory::Captcha,
+            Some("payment") => HelpCategory::Payment,
+            _ => HelpCategory::SignIn,
+        };
+        let reason = scan
+            .get("reason")
+            .and_then(|v| v.as_str())
+            .unwrap_or("User action required")
+            .to_string();
+        Some(HelpRequest {
+            category: cat,
+            reason: reason.clone(),
+            url: url.to_string(),
+            message: format!("{reason} Click Resume when ready."),
+        })
+    }
+
+    /// Read-only page extraction returning organized Markdown (and optional code report)
+    /// wrapped in untrusted-data boundaries. Does not trigger agent cursor or takeover locks.
+    pub async fn page_markdown(
+        &self,
+        tab_id: Option<&str>,
+        max_chars: usize,
+        include_code: bool,
+        _agent: &str,
+    ) -> Result<Value> {
+        let (target, session) = self.resolve_session(tab_id).await?;
+        let md_expr = format!("({PAGE_MARKDOWN_JS})({max_chars})");
+        let md_val = session.eval_json(&md_expr).await?;
+        let title = md_val
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&target.title)
+            .to_string();
+        let url = md_val
+            .get("url")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&target.url)
+            .to_string();
+        let raw_md = md_val
+            .get("markdown")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let wrapped_md = safety::wrap_untrusted_content("page_markdown", raw_md);
+
+        let wrapped_code = if include_code {
+            let code_expr = format!("({PAGE_CODE_MARKDOWN_JS})({max_chars})");
+            let code_val = session.eval_json(&code_expr).await?;
+            let raw_code = code_val
+                .get("markdown")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            Some(safety::wrap_untrusted_content("page_code_markdown", raw_code))
+        } else {
+            None
+        };
+
+        let safety_notice = self.scan_session_safety(&session, &url).await;
+
+        Ok(json!({
+            "ok": true,
+            "targetId": target.id,
+            "title": title,
+            "url": url,
+            "markdown": wrapped_md,
+            "codeMarkdown": wrapped_code,
+            "safety": safety_notice
+        }))
+    }
+
     pub async fn act(&self, tab_id: Option<&str>, steps: Vec<ActStep>, agent: &str) -> Result<Value> {
         self.ensure_not_taken_over()?;
         let (target, session) = self.resolve_session(tab_id).await?;
+        if let Some(req) = self.scan_session_safety(&session, &target.url).await {
+            self.trigger_needs_help(req.clone(), Some(&session)).await;
+            return Err(anyhow!("NEEDS_USER_HELP: {}", req.message));
+        }
         *self.active_agent.write().await = Some(agent.to_string());
         self.ensure_overlay(&session, agent, "Executing browser steps")
             .await?;
@@ -402,6 +528,9 @@ impl NettoBridge {
         let mut results = Vec::with_capacity(steps.len());
 
         for (idx, step) in steps.iter().enumerate() {
+            if idx > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+            }
             self.check_takeover(&session).await?;
 
             let action_label = match step.action.as_str() {
@@ -673,5 +802,29 @@ mod tests {
         let resumed = bridge.resume_control().await;
         assert_eq!(resumed["takenOver"], json!(false));
         assert!(bridge.ensure_not_taken_over().is_ok());
+    }
+
+    #[tokio::test]
+    async fn google_and_signin_urls_trigger_needs_help_and_lock_bridge() {
+        let bridge = NettoBridge::new(1);
+
+        let err = bridge
+            .open_tab("https://drive.google.com/drive/my-drive", true, "Agent")
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("NEEDS_USER_HELP"), "unexpected error: {err}");
+
+        let status = bridge.status().await;
+        assert_eq!(status["takenOver"], json!(true));
+        assert_eq!(status["pendingHelp"]["category"], json!("google_service"));
+
+        bridge.resume_control().await;
+        let err2 = bridge
+            .navigate("https://accounts.google.com/signin", None, "Agent")
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err2.contains("NEEDS_USER_HELP"), "unexpected error: {err2}");
     }
 }

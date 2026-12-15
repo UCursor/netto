@@ -29,7 +29,7 @@
 +      return touch_ui ? 10 : (spacious ? 4 : 7);
      case LayoutConstant::kLocationBarChildCornerRadius:
 -      return 12;
-+      return 6;
++      return 10;
      case LayoutConstant::kLocationBarChipIconSize:
        return 16;
      case LayoutConstant::kLocationBarChipPadding:

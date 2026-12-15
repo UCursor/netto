@@ -1,7 +1,7 @@
 /// Self-contained Shadow DOM Virtual Agent Cursor + Active Control HUD injected
 /// into pages controlled by Netto agents. Completely isolated from page styles.
 pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
-  if (window.__nettoAgent && window.__nettoAgent.__version === 1) {
+  if (window.__nettoAgent && window.__nettoAgent.__version === 2) {
     return true;
   }
 
@@ -22,13 +22,18 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
         position: fixed;
         inset: 0;
         pointer-events: none;
-        border: 2px solid rgba(79, 99, 255, 0.85);
-        box-shadow: inset 0 0 24px rgba(59, 79, 228, 0.28), inset 0 0 2px rgba(124, 141, 255, 0.9);
+        border: 2px solid rgba(255, 255, 255, 0.88);
+        border-radius: 12px;
+        box-shadow: inset 0 0 22px rgba(255, 255, 255, 0.08), inset 0 0 1px rgba(255, 255, 255, 0.95);
         opacity: 0;
-        transition: opacity 180ms ease;
+        transition: opacity 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
         box-sizing: border-box;
       }
       .frame.active { opacity: 1; }
+      .frame.needs-help {
+        border-color: rgba(245, 158, 11, 0.95);
+        box-shadow: inset 0 0 28px rgba(245, 158, 11, 0.28), inset 0 0 3px rgba(251, 191, 36, 0.95);
+      }
       .hud {
         position: fixed;
         top: 12px;
@@ -38,48 +43,60 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
         align-items: center;
         gap: 10px;
         padding: 6px 10px 6px 12px;
-        border-radius: 999px;
-        background: rgba(8, 8, 12, 0.92);
-        border: 1px solid rgba(79, 99, 255, 0.55);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.78);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
         backdrop-filter: blur(12px);
-        color: #F4F5F8;
+        color: #F4F4F5;
         font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: 12px;
         line-height: 1;
         letter-spacing: -0.01em;
         opacity: 0;
         pointer-events: none;
-        transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
       }
       .hud.active {
         opacity: 1;
         transform: translateX(-50%) translateY(0);
         pointer-events: auto;
       }
+      .hud.needs-help {
+        border-color: rgba(245, 158, 11, 0.78);
+      }
       .dot {
-        width: 8px;
-        height: 8px;
+        width: 7px;
+        height: 7px;
         border-radius: 999px;
-        background: #5B70FF;
-        box-shadow: 0 0 10px #4F63FF;
+        background: transparent;
+        border: 1.5px solid #FFFFFF;
+        box-sizing: border-box;
         animation: nettoPulse 1.4s ease-in-out infinite;
         flex-shrink: 0;
       }
+      .hud.needs-help .dot {
+        background: #F59E0B;
+        border-color: #F59E0B;
+        box-shadow: 0 0 10px #F59E0B;
+      }
       @keyframes nettoPulse {
         0%, 100% { transform: scale(1); opacity: 1; }
-        50% { transform: scale(1.25); opacity: 0.65; }
+        50% { transform: scale(1.25); opacity: 0.55; }
       }
       .label {
         font-weight: 600;
-        color: #E8ECFF;
+        color: #FFFFFF;
         white-space: nowrap;
+      }
+      .hud.needs-help .label {
+        color: #FDE68A;
       }
       .sep {
         color: rgba(255, 255, 255, 0.25);
       }
       .status {
-        color: #A7B0C5;
+        color: #A1A1AA;
         max-width: 340px;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -88,9 +105,9 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
       .takeover {
         margin-left: 4px;
         padding: 4px 10px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.07);
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        background: transparent;
         color: #FFFFFF;
         font-size: 11px;
         font-weight: 600;
@@ -98,14 +115,14 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
         transition: background 120ms ease, border-color 120ms ease;
       }
       .takeover:hover {
-        background: rgba(239, 68, 68, 0.22);
-        border-color: rgba(239, 68, 68, 0.65);
+        background: rgba(255, 255, 255, 0.14);
+        border-color: #FFFFFF;
       }
       .target-box {
         position: fixed;
-        border: 1.5px solid #5B70FF;
-        background: rgba(79, 99, 255, 0.11);
-        border-radius: 6px;
+        border: 1.5px solid rgba(255, 255, 255, 0.9);
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 12px;
         pointer-events: none;
         opacity: 0;
         transition: all 140ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -134,16 +151,16 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
         left: 16px;
         top: 16px;
         padding: 2px 7px;
-        border-radius: 6px;
-        background: #3B4FE4;
-        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 8px;
+        background: #000000;
+        border: 1px solid rgba(255, 255, 255, 0.85);
         color: #FFFFFF;
         font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
         font-size: 10px;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 0.01em;
         white-space: nowrap;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
       }
       .ripple {
         position: fixed;
@@ -152,8 +169,8 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
         margin-left: -8px;
         margin-top: -8px;
         border-radius: 999px;
-        border: 2px solid #7C8DFF;
-        background: rgba(79, 99, 255, 0.25);
+        border: 1.5px solid #FFFFFF;
+        background: rgba(255, 255, 255, 0.12);
         pointer-events: none;
         animation: nettoRipple 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
@@ -169,12 +186,12 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
       <span class="label" id="agentLabel">Netto Agent</span>
       <span class="sep">·</span>
       <span class="status" id="statusText">Controlling tab</span>
-      <button class="takeover" id="takeoverBtn" type="button">Take Over</button>
+      <button class="takeover" id="takeoverBtn" type="button">Step In (Esc)</button>
     </div>
     <div class="cursor" id="cursor">
       <svg class="cursor-svg" viewBox="0 0 24 24" fill="none">
         <path d="M4.2 2.8L20.4 10.6C21.3 11 21.1 12.4 20.1 12.6L13.3 14.1L10.3 20.4C9.8 21.3 8.5 21.1 8.3 20.1L3.3 3.9C3.1 3.1 3.5 2.5 4.2 2.8Z"
-              fill="#3B4FE4" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>
+              fill="#000000" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>
       </svg>
       <span class="cursor-badge" id="cursorBadge">Netto</span>
     </div>
@@ -192,15 +209,29 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
   let takenOver = false;
   let active = false;
   let hideBoxTimer = null;
+  let originalTitle = null;
+
+  function setTitlePrefix(prefix) {
+    if (originalTitle === null) {
+      originalTitle = document.title.replace(/^[●⚠]\s+/, '');
+    }
+    if (prefix) {
+      document.title = prefix + ' ' + originalTitle;
+    } else if (originalTitle !== null) {
+      document.title = originalTitle;
+      originalTitle = null;
+    }
+  }
 
   function triggerTakeover() {
-    if (!active) return;
+    if (!active && !hud.classList.contains('needs-help')) return;
     takenOver = true;
     active = false;
-    frame.classList.remove('active');
-    hud.classList.remove('active');
+    frame.classList.remove('active', 'needs-help');
+    hud.classList.remove('active', 'needs-help');
     cursor.classList.remove('active');
     targetBox.classList.remove('active');
+    setTitlePrefix(null);
     try {
       if (typeof window.__nettoTakeover === 'function') {
         window.__nettoTakeover(JSON.stringify({ url: location.href, reason: 'user_takeover' }));
@@ -214,24 +245,40 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && active) {
+    if (e.key === 'Escape' && (active || hud.classList.contains('needs-help'))) {
       triggerTakeover();
     }
   }, true);
 
   window.__nettoAgent = {
-    __version: 1,
+    __version: 2,
     activate(name, status) {
       takenOver = false;
       active = true;
+      frame.classList.remove('needs-help');
+      hud.classList.remove('needs-help');
       if (name) {
         agentLabel.textContent = name;
         cursorBadge.textContent = name.replace(/\s+Agent$/i, '') || 'Netto';
       }
       if (status) statusText.textContent = status;
+      takeoverBtn.textContent = 'Step In (Esc)';
       frame.classList.add('active');
       hud.classList.add('active');
       cursor.classList.add('active');
+      setTitlePrefix('●');
+    },
+    needsHelp(reason) {
+      takenOver = true;
+      active = false;
+      agentLabel.textContent = 'Needs your help';
+      statusText.textContent = reason || 'Please complete this step in the tab';
+      takeoverBtn.textContent = 'Dismiss';
+      frame.classList.add('active', 'needs-help');
+      hud.classList.add('active', 'needs-help');
+      cursor.classList.remove('active');
+      targetBox.classList.remove('active');
+      setTitlePrefix('⚠');
     },
     setStatus(status) {
       if (status) statusText.textContent = status;
@@ -261,16 +308,20 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
     },
     release() {
       active = false;
-      frame.classList.remove('active');
-      hud.classList.remove('active');
+      frame.classList.remove('active', 'needs-help');
+      hud.classList.remove('active', 'needs-help');
       cursor.classList.remove('active');
       targetBox.classList.remove('active');
+      setTitlePrefix(null);
     },
     isTakenOver() {
       return takenOver;
     },
     clearTakeover() {
       takenOver = false;
+      frame.classList.remove('needs-help');
+      hud.classList.remove('needs-help');
+      setTitlePrefix(null);
     }
   };
 
@@ -389,5 +440,157 @@ pub const SNAPSHOT_JS: &str = r##"((maxTextChars = 6000, maxElements = 140) => {
     headings,
     text,
     elements
+  };
+})"##;
+
+/// Read-only organized Markdown extractor of what is visibly rendered on screen.
+/// Filters out hidden/zero-size/aria-hidden DOM nodes to reduce hidden prompt-injection surface.
+pub const PAGE_MARKDOWN_JS: &str = r##"((maxChars = 9000) => {
+  const isVisible = (el) => {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.id === 'netto-agent-overlay-host') return false;
+    if (el.getAttribute('aria-hidden') === 'true') return false;
+    if (el.closest('[aria-hidden="true"], [hidden], template, script, style, noscript')) return false;
+    const st = window.getComputedStyle(el);
+    if (!st || st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const root = document.querySelector('main, article, [role="main"]') || document.body;
+  const lines = [];
+  const seenText = new Set();
+
+  const pushUnique = (line) => {
+    if (!line) return;
+    const key = line.toLowerCase();
+    if (seenText.has(key)) return;
+    seenText.add(key);
+    lines.push(line);
+  };
+
+  if (root) {
+    const blocks = root.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, pre, tr');
+    for (const el of blocks) {
+      if (!isVisible(el)) continue;
+      if (el.tagName === 'LI' && el.closest('li') !== el) continue;
+      if (el.tagName === 'P' && el.closest('li, blockquote')) continue;
+      const tag = el.tagName.toLowerCase();
+      if (tag === 'pre') {
+        const code = (el.innerText || '').trim().slice(0, 1200);
+        if (code) lines.push('```\n' + code + '\n```');
+        continue;
+      }
+      if (tag === 'tr') {
+        const cells = Array.from(el.querySelectorAll('th, td')).map(c => clean(c.innerText).replace(/\|/g, '\\|'));
+        if (cells.some(Boolean)) lines.push('| ' + cells.join(' | ') + ' |');
+        continue;
+      }
+      const txt = clean(el.innerText);
+      if (!txt) continue;
+      if (tag === 'h1') pushUnique('# ' + txt);
+      else if (tag === 'h2') pushUnique('## ' + txt);
+      else if (tag === 'h3') pushUnique('### ' + txt);
+      else if (tag === 'h4') pushUnique('#### ' + txt);
+      else if (tag === 'li') pushUnique('- ' + txt);
+      else if (tag === 'blockquote') pushUnique('> ' + txt);
+      else pushUnique(txt);
+    }
+  }
+
+  if (lines.length === 0 && root) {
+    const fallback = (root.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+    if (fallback) lines.push(fallback);
+  }
+
+  const controls = [];
+  const ctrlNodes = document.querySelectorAll('a[href], button, input:not([type="hidden"]), textarea, select, [role="button"]');
+  let idx = 1;
+  for (const el of ctrlNodes) {
+    if (controls.length >= 45) break;
+    if (!isVisible(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight + 600) continue;
+    const ref = 'n' + (idx++);
+    el.setAttribute('data-netto-ref', ref);
+    const label = clean(
+      el.getAttribute('aria-label') ||
+      el.getAttribute('placeholder') ||
+      el.getAttribute('title') ||
+      el.innerText ||
+      el.value ||
+      ''
+    ).slice(0, 90);
+    const href = el.tagName === 'A' && el.href ? ` (${el.href.slice(0, 100)})` : '';
+    controls.push(`- [${ref}] <${el.tagName.toLowerCase()}> ${label || '(unlabeled)'}${href}`);
+  }
+
+  const scrollY = Math.round(window.scrollY);
+  const scrollH = document.documentElement ? document.documentElement.scrollHeight : 0;
+  const header = [
+    `# ${clean(document.title) || 'Untitled page'}`,
+    `- **URL:** ${location.href}`,
+    `- **Viewport:** ${window.innerWidth}x${window.innerHeight} (scroll ${scrollY}/${scrollH})`,
+    ''
+  ].join('\n');
+
+  const bodyMd = lines.join('\n\n');
+  const controlsMd = controls.length ? `\n\n## Visible Controls\n${controls.join('\n')}` : '';
+  const combined = (header + '## Visible Content\n' + bodyMd + controlsMd).slice(0, maxChars);
+
+  return {
+    title: document.title || '',
+    url: location.href,
+    markdown: combined
+  };
+})"##;
+
+/// Optional Code-as-Markdown extractor for inspecting page structure, scripts,
+/// metadata, and hidden/offscreen DOM nodes when explicitly enabled by the user.
+pub const PAGE_CODE_MARKDOWN_JS: &str = r##"((maxChars = 9000) => {
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const metas = Array.from(document.querySelectorAll('meta'))
+    .slice(0, 24)
+    .map(m => {
+      const k = m.getAttribute('name') || m.getAttribute('property') || m.getAttribute('http-equiv') || '';
+      const v = clean(m.getAttribute('content') || '').slice(0, 160);
+      return (k || v) ? `- \`${k || 'meta'}\`: ${v}` : '';
+    })
+    .filter(Boolean);
+
+  const scripts = Array.from(document.querySelectorAll('script[src]'))
+    .slice(0, 24)
+    .map(s => `- ${s.src}`);
+
+  const hiddenFindings = [];
+  for (const el of Array.from(document.querySelectorAll('[hidden], [aria-hidden="true"], [style*="display:none" i], [style*="display: none" i], [style*="opacity:0" i], [style*="opacity: 0" i]'))) {
+    if (el.id === 'netto-agent-overlay-host') continue;
+    const txt = clean(el.textContent || '').slice(0, 180);
+    if (txt) {
+      hiddenFindings.push(`- <${el.tagName.toLowerCase()}> ${txt}`);
+    }
+    if (hiddenFindings.length >= 20) break;
+  }
+
+  const clone = document.documentElement.cloneNode(true);
+  clone.querySelectorAll('#netto-agent-overlay-host, svg path').forEach(n => n.remove());
+  const htmlBudget = Math.max(1500, maxChars - 2200);
+  const htmlSnippet = (clone.outerHTML || '').slice(0, htmlBudget);
+
+  const sections = [
+    `# Page Source Report`,
+    `- **URL:** ${location.href}`,
+    metas.length ? `\n## Meta Tags\n${metas.join('\n')}` : '',
+    scripts.length ? `\n## External Scripts\n${scripts.join('\n')}` : '',
+    hiddenFindings.length ? `\n## Hidden DOM Text Nodes\n${hiddenFindings.join('\n')}` : '\n## Hidden DOM Text Nodes\n- None with text content detected',
+    `\n## HTML Snapshot\n\`\`\`html\n${htmlSnippet}\n\`\`\``
+  ].filter(Boolean).join('\n');
+
+  return {
+    url: location.href,
+    markdown: sections.slice(0, maxChars)
   };
 })"##;

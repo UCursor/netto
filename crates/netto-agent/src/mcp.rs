@@ -76,6 +76,18 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "netto_read_page",
+            "description": "Read-only extraction of the active tab as organized Markdown (visible headings, text, tables, controls) plus optional hidden-DOM/HTML code report.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tabId": { "type": "string" },
+                    "maxChars": { "type": "integer", "default": 9000 },
+                    "includeCode": { "type": "boolean", "default": false }
+                }
+            }
+        },
+        {
             "name": "netto_read_code",
             "description": "Inspect website code directly (cleaned HTML for a CSS selector or full page, stylesheets, or meta/JSON-LD/scripts) without taking screenshots.",
             "inputSchema": {
@@ -255,6 +267,11 @@ async fn dispatch_tool(bridge: &Arc<NettoBridge>, params: Value) -> Result<Value
             let max_el = args.get("maxElements").and_then(|v| v.as_u64()).unwrap_or(140) as usize;
             bridge.snapshot(tab_id, max_text, max_el, agent).await?
         }
+        "netto_read_page" => {
+            let max_chars = args.get("maxChars").and_then(|v| v.as_u64()).unwrap_or(9000) as usize;
+            let include_code = args.get("includeCode").and_then(|v| v.as_bool()).unwrap_or(false);
+            bridge.page_markdown(tab_id, max_chars, include_code, agent).await?
+        }
         "netto_read_code" => {
             let selector = args.get("selector").and_then(|v| v.as_str());
             let mode = args.get("mode").and_then(|v| v.as_str()).unwrap_or("html");
@@ -370,7 +387,7 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 13);
+        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 14);
 
         let notif = handle_mcp_request(
             &bridge,

@@ -19,8 +19,9 @@ from scripts import DOWNLOAD_CACHE, OUT_DIR, SOURCE_TREE, gn, remoteexec, source
 from scripts.toolchain import make_tmp_paths
 from _common import USE_REGISTRY, ExtractorEnum
 
-# CI jobs are stopped after 6 hours. Leave time to save the build tree.
-_CI_STAGE_SECONDS = 5.5 * 60 * 60
+# CI jobs on GitHub-hosted runners have a 3-hour timeout per stage.
+# Stop compiling at 2.2 hours so the stage has plenty of time to zip and upload artifacts.
+_CI_STAGE_SECONDS = 2.2 * 60 * 60
 
 
 def parse_args():

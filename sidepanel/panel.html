@@ -31,15 +31,30 @@
       <span class="connection-dot" aria-hidden="true"></span>
       <span id="connection-copy">Connect a model to start</span>
       <button id="btn-connect" class="text-button" type="button">Connect</button>
-      <button id="btn-takeover" class="text-button takeover-button" type="button" hidden>Take over</button>
+      <button id="btn-takeover" class="text-button takeover-button" type="button" hidden>Step in</button>
       <button id="btn-resume" class="text-button" type="button" hidden>Resume agent</button>
     </div>
+
+    <section id="help-banner" class="help-banner" role="alert" aria-live="assertive" hidden>
+      <div class="help-banner-head">
+        <span class="material-symbols help-icon" aria-hidden="true">pan_tool</span>
+        <div class="help-banner-copy">
+          <strong id="help-title">Needs your help</strong>
+          <p id="help-reason">Complete the required step in the page before resuming.</p>
+          <small id="help-url" class="help-url" hidden></small>
+        </div>
+      </div>
+      <div class="help-banner-actions">
+        <button id="btn-help-resume" class="help-primary-button" type="button">I'm done — Resume</button>
+        <button id="btn-help-dismiss" class="help-ghost-button" type="button">Dismiss</button>
+      </div>
+    </section>
 
     <main class="chat-layout">
       <section id="empty-state" class="empty-state" aria-label="New conversation">
         <img src="icons/icon-48.png" width="28" height="28" alt="" class="empty-mark" />
         <h2>What can I help with?</h2>
-        <p>Ask about this page, or switch to Agent when you want Netto to interact with it.</p>
+        <p>Ask reads the active page as clean Markdown. Switch to Agent when you want Netto to click, fill, or inspect visually.</p>
         <button id="btn-suggest-summary" class="suggestion" type="button">
           <span class="material-symbols" aria-hidden="true">visibility</span>
           <span>Summarize this page</span>
@@ -61,28 +76,46 @@
             <span class="material-symbols" aria-hidden="true">close</span>
           </button>
         </div>
+
+        <div id="context-chips" class="context-chips" aria-label="Read options">
+          <button id="chip-page-md" class="context-chip" type="button" aria-pressed="true" title="Automatically include visible page content as clean Markdown">
+            <span class="material-symbols" aria-hidden="true">article</span>
+            <span>Page MD</span>
+          </button>
+          <button id="chip-code-md" class="context-chip" type="button" aria-pressed="false" title="Include page HTML, metadata, scripts, and hidden DOM nodes as Markdown">
+            <span class="material-symbols" aria-hidden="true">code</span>
+            <span>Code MD</span>
+          </button>
+          <button id="chip-screenshot" class="context-chip" type="button" aria-pressed="false" title="Grant permission to attach a screenshot of the active tab">
+            <span class="material-symbols" aria-hidden="true">photo_camera</span>
+            <span>Screenshot</span>
+          </button>
+        </div>
+
         <div class="composer-shell">
           <textarea id="prompt-input" rows="1" aria-label="Message Netto" placeholder="Ask about this page…"></textarea>
           <div class="composer-footer">
             <div class="composer-left">
-              <button id="btn-context-menu" class="icon-button attach-button" type="button" aria-label="Add page context" aria-expanded="false" aria-controls="context-menu" title="Add page context">
+              <button id="btn-context-menu" class="icon-button attach-button" type="button" aria-label="Attach page context" aria-expanded="false" aria-controls="context-menu" title="Attach page context">
                 <span class="material-symbols" aria-hidden="true">attach_file</span>
               </button>
               <label class="select-wrap mode-select-wrap" aria-label="Chat mode">
                 <select id="mode-picker">
-                  <option value="ask">Ask</option>
+                  <option value="ask">Ask (Read)</option>
                   <option value="agent">Agent</option>
                 </select>
                 <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
               </label>
             </div>
             <div class="composer-right">
-              <label class="select-wrap model-select-wrap" aria-label="Model">
-                <select id="model-picker" disabled>
-                  <option value="">Choose model</option>
-                </select>
-                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
-              </label>
+              <div class="model-menu-wrap">
+                <button id="btn-model-menu" class="model-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu" title="Choose model">
+                  <span id="model-provider-icon" class="provider-icon" aria-hidden="true"></span>
+                  <span id="model-trigger-label" class="model-trigger-label">Choose model</span>
+                  <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+                </button>
+                <div id="model-menu" class="model-menu" role="listbox" aria-label="Curated models" hidden></div>
+              </div>
               <button id="btn-send" class="send-button" type="submit" aria-label="Send message" title="Send message">
                 <span class="material-symbols" aria-hidden="true">arrow_upward</span>
               </button>
@@ -94,12 +127,12 @@
         </div>
         <div id="context-menu" class="context-menu" hidden>
           <button id="btn-add-page-context" type="button">
-            <span class="material-symbols" aria-hidden="true">visibility</span>
-            <span><strong>Read current page</strong><small>Headings, text, and interactive elements</small></span>
+            <span class="material-symbols" aria-hidden="true">article</span>
+            <span><strong>Attach Page Markdown</strong><small>Visible headings, text, tables, and controls</small></span>
           </button>
           <button id="btn-add-page-code" type="button">
             <span class="material-symbols" aria-hidden="true">code</span>
-            <span><strong>Inspect page HTML</strong><small>Attach a compact HTML snapshot</small></span>
+            <span><strong>Attach Code Markdown</strong><small>HTML structure, scripts, and hidden DOM nodes</small></span>
           </button>
         </div>
         <p class="composer-hint">Enter to send <span aria-hidden="true">·</span> Shift+Enter for a new line</p>
@@ -149,7 +182,7 @@
             <div class="model-config-row">
               <span class="select-wrap settings-select-wrap model-config-select">
                 <select id="model-settings-picker">
-                  <option value="">Load models</option>
+                  <option value="">Choose model</option>
                 </select>
                 <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
               </span>
@@ -158,6 +191,10 @@
               </button>
             </div>
           </div>
+          <label class="checkbox-field">
+            <input id="show-all-models" type="checkbox" />
+            <span>Show all provider models (including legacy/experimental)</span>
+          </label>
           <button id="btn-test-provider" class="outline-button test-button" type="button">Test provider</button>
           <p id="provider-note" class="field-note" role="status" aria-live="polite">API keys stay in this browser profile and are sent directly to the selected provider.</p>
         </section>
@@ -171,13 +208,9 @@
             <span>Agent address</span>
             <input id="agent-url-input" type="url" inputmode="url" value="http://127.0.0.1:47910" />
           </label>
-          <label class="field">
-            <span>Agent token</span>
-            <input id="agent-token-input" type="password" autocomplete="off" placeholder="Paste the token from netto-agent" />
-          </label>
           <div class="browser-tools-row">
-            <p id="browser-note" class="field-note" role="status" aria-live="polite">Start the local agent to enable browser actions.</p>
-            <button id="btn-test-browser" class="outline-button" type="button">Test</button>
+            <p id="browser-note" class="field-note" role="status" aria-live="polite">Connects automatically to Netto’s local browser agent.</p>
+            <button id="btn-test-browser" class="outline-button" type="button">Reconnect</button>
           </div>
         </section>
 

@@ -52,12 +52,39 @@ fn build_cors_layer() -> CorsLayer {
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
 }
 
+fn is_trusted_browser_origin(origin: &str) -> bool {
+    origin.starts_with("chrome-extension://") || origin.starts_with("netto://")
+}
+
 async fn require_auth(
     State(state): State<AppState>,
     req: Request,
     next: Next,
 ) -> Response {
     if req.uri().path() == "/health" {
+        return next.run(req).await;
+    }
+
+    let origin = req
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok());
+
+    // Never allow arbitrary web pages to talk to the local browser agent.
+    if let Some(o) = origin {
+        if !is_trusted_browser_origin(o) {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({ "ok": false, "error": "Unauthorized origin" })),
+            )
+                .into_response();
+        }
+        // Trusted Netto browser UI / extension connects directly without a manual token.
+        return next.run(req).await;
+    }
+
+    // No Origin header (local CLI / MCP / native client): allow directly when no token is configured.
+    if state.auth_token.is_empty() {
         return next.run(req).await;
     }
 
@@ -101,6 +128,7 @@ pub fn build_router(bridge: Arc<NettoBridge>, auth_token: String) -> Router {
         .route("/api/tabs/close", post(api_close_tab))
         .route("/api/navigate", post(api_navigate))
         .route("/api/snapshot", post(api_snapshot))
+        .route("/api/page-markdown", post(api_page_markdown))
         .route("/api/read-code", post(api_read_code))
         .route("/api/act", post(api_act))
         .route("/api/eval", post(api_eval))
@@ -123,8 +151,11 @@ pub async fn run_http_server(
 ) -> Result<()> {
     let app = build_router(bridge, auth_token.clone());
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    tracing::info!("netto-agent listening on http://{addr} (Bearer auth enabled)");
-    eprintln!("NETTO_AGENT_TOKEN={auth_token}");
+    if auth_token.is_empty() {
+        tracing::info!("netto-agent listening on http://{addr} (local auto-connect enabled)");
+    } else {
+        tracing::info!("netto-agent listening on http://{addr} (local auto-connect + Bearer token enabled)");
+    }
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
     Ok(())
@@ -268,6 +299,43 @@ async fn api_snapshot(
             req.tab_id.as_deref(),
             req.max_text_chars,
             req.max_elements,
+            &req.agent_name,
+        )
+        .await
+    {
+        Ok(v) => (StatusCode::OK, Json(v)),
+        Err(e) => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "ok": false, "error": e.to_string() })),
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageMarkdownReq {
+    tab_id: Option<String>,
+    #[serde(default = "default_max_md_chars")]
+    max_chars: usize,
+    #[serde(default)]
+    include_code: bool,
+    #[serde(default = "default_agent")]
+    agent_name: String,
+}
+fn default_max_md_chars() -> usize {
+    9000
+}
+
+async fn api_page_markdown(
+    State(state): State<AppState>,
+    Json(req): Json<PageMarkdownReq>,
+) -> impl IntoResponse {
+    match state
+        .bridge
+        .page_markdown(
+            req.tab_id.as_deref(),
+            req.max_chars,
+            req.include_code,
             &req.agent_name,
         )
         .await
