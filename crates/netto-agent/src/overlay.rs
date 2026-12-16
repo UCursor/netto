@@ -23,10 +23,10 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
         inset: 0;
         pointer-events: none;
         border: 2px solid rgba(255, 255, 255, 0.88);
-        border-radius: 12px;
-        box-shadow: inset 0 0 22px rgba(255, 255, 255, 0.08), inset 0 0 1px rgba(255, 255, 255, 0.95);
+        border-radius: 14px;
+        corner-shape: squircle;
         opacity: 0;
-        transition: opacity 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+        transition: opacity 180ms ease, border-color 180ms ease;
         box-sizing: border-box;
       }
       .frame.active { opacity: 1; }
@@ -36,23 +36,23 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
       }
       .hud {
         position: fixed;
-        top: 12px;
+        top: 10px;
         left: 50%;
         transform: translateX(-50%) translateY(-10px);
         display: inline-flex;
         align-items: center;
-        gap: 10px;
-        padding: 6px 10px 6px 12px;
-        border-radius: 12px;
-        background: rgba(0, 0, 0, 0.94);
+        gap: 9px;
+        padding: 5px 8px 5px 11px;
+        border-radius: 14px;
+        corner-shape: squircle;
+        background: #0a0a0a;
         border: 1px solid rgba(255, 255, 255, 0.78);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
-        backdrop-filter: blur(12px);
-        color: #F4F4F5;
-        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #F5F5F5;
+        font-family: Inter, Roboto, ui-sans-serif, system-ui, sans-serif;
         font-size: 12px;
+        font-variant-numeric: tabular-nums;
         line-height: 1;
-        letter-spacing: -0.01em;
+        letter-spacing: -0.015em;
         opacity: 0;
         pointer-events: none;
         transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
@@ -105,7 +105,8 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
       .takeover {
         margin-left: 4px;
         padding: 4px 10px;
-        border-radius: 12px;
+        border-radius: 10px;
+        corner-shape: squircle;
         border: 1px solid rgba(255, 255, 255, 0.35);
         background: transparent;
         color: #FFFFFF;
@@ -121,8 +122,9 @@ pub const AGENT_OVERLAY_BOOTSTRAP_JS: &str = r##"(() => {
       .target-box {
         position: fixed;
         border: 1.5px solid rgba(255, 255, 255, 0.9);
-        background: rgba(255, 255, 255, 0.06);
+        background: rgba(255, 255, 255, 0.05);
         border-radius: 12px;
+        corner-shape: squircle;
         pointer-events: none;
         opacity: 0;
         transition: all 140ms cubic-bezier(0.22, 1, 0.36, 1);

@@ -51,19 +51,21 @@ def _interrupt(proc):
         proc.kill()
 
 
-def run_build_process(*args, cwd=None, timeout=None):
+def run_build_process(*args, cwd=None, timeout=None, use_vcvars=True):
     """
     Runs the command with the Visual Studio environment variables set.
 
     With a timeout, the build is interrupted when it expires and the script exits
     with status 42, which CI takes to mean that another stage should continue it.
     """
-    cmd_input = [
-        'call "%s" >nul' % _get_vcvars_path(),
+    cmd_input = []
+    if use_vcvars:
+        cmd_input.append('call "%s" >nul' % _get_vcvars_path())
+    cmd_input.extend([
         'set DEPOT_TOOLS_WIN_TOOLCHAIN=0',
         ' '.join(map('"{}"'.format, args)),
         'exit\n',
-    ]
+    ])
 
     # A separate process group lets the timeout interrupt the build without
     # interrupting this script, but it also ignores Ctrl+C, so only use it in CI.

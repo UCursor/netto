@@ -94,4 +94,4 @@ def autoninja(targets, jobs=None, timeout=None):
         command += ['-j', jobs]
     command += ['-C', 'out\\Default', *targets]
 
-    run_build_process(*command, cwd=SOURCE_TREE, timeout=timeout)
+    run_build_process(*command, cwd=SOURCE_TREE, timeout=timeout, use_vcvars=False)
