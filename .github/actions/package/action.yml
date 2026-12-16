@@ -4,6 +4,10 @@ inputs:
   from_artifact:
     description: Restore the build tree from a previous job
     default: true
+  single_stage:
+    description: Single-stage mode (no 2.2-hour stage timeout)
+    required: false
+    default: false
   arch:
     description: Target architecture (x86_64 or arm64)
     required: true
@@ -43,6 +47,7 @@ runs:
         arm: ${{ inputs.arch == 'arm64' }}
         from_artifact: ${{ inputs.from_artifact }}
         save_artifact: false
+        single_stage: ${{ inputs.single_stage }}
 
     - name: Check build completed
       if: steps.stage.outputs.finished != 'true'

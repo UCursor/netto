@@ -15,15 +15,17 @@ async function run() {
     })
     const from_artifact = core.getBooleanInput('from_artifact', {required: true});
     const upload_final = core.getBooleanInput('upload_final', {required: false});
+    const single_stage = core.getBooleanInput('single_stage', {required: false});
 
     const arm = core.getBooleanInput('arm', {required: false})
-    console.log(`artifact: ${from_artifact}, upload_final: ${upload_final}`);
+    console.log(`artifact: ${from_artifact}, upload_final: ${upload_final}, single_stage: ${single_stage}`);
+    console.log(`runner: env=${process.env.RUNNER_ENVIRONMENT || 'unknown'}, cpus=${os.availableParallelism()}, totalRAM=${Math.round(os.totalmem() / (1024 ** 3))}GB, freeRAM=${Math.round(os.freemem() / (1024 ** 3))}GB`);
 
     const artifact = new DefaultArtifactClient();
     const artifactName = arm ? 'build-artifact-arm64' : 'build-artifact-x86_64';
     const workDir = process.env.HELIUM_WORK_DIR || (fs.existsSync('D:\\') ? 'D:\\helium-windows' : 'C:\\helium-windows');
     const buildDir = path.join(workDir, 'build');
-    const artifactDir = fs.existsSync('D:\\') ? 'D:\\netto-stage' : workDir;
+    const artifactDir = path.join(path.parse(workDir).root, 'netto-stage');
     const artifactZip = path.join(artifactDir, 'artifacts.zip');
     if (from_artifact && !upload_final) {
         fs.mkdirSync(artifactDir, {recursive: true});
@@ -36,6 +38,9 @@ async function run() {
     }
 
     const args = ['build.py', '--ci', String(started_at)]
+    if (single_stage) {
+        args.push('--no-stage-timeout');
+    }
     if (process.env.HELIUM_BUILD_JOBS) {
         args.push('-j', process.env.HELIUM_BUILD_JOBS);
     } else if (process.env.RUNNER_ENVIRONMENT === 'github-hosted') {

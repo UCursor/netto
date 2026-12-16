@@ -12,8 +12,19 @@ on:
           - arm64
       runner:
         required: false
-        description: 'Runner image name'
+        description: 'Runner label (default: windows-2025; WarpBuild 16-vCPU VS 2026: warp-windows-2025-vs2026-x64-16x)'
+        type: string
         default: 'windows-2025'
+      single-stage:
+        required: false
+        type: boolean
+        description: 'Disable 2.2h stage pause/zipping to compile & package in one job (auto-on for warp-* runners)'
+        default: false
+      timeout-minutes:
+        required: false
+        type: string
+        description: 'Hard job timeout in minutes (blank = auto: 145 on warp-* to guard ~$10 credit, 360 on GitHub)'
+        default: ''
       do-release:
         required: false
         type: boolean
@@ -37,7 +48,9 @@ jobs:
       EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
     with:
       arch: ${{ inputs.arch || 'x86_64' }}
-      runs-on: ${{ inputs.runner }}
+      runs-on: ${{ inputs.runner || 'windows-2025' }}
+      single-stage: ${{ inputs.single-stage || startsWith(inputs.runner, 'warp-') }}
+      timeout-minutes: ${{ inputs.timeout-minutes != '' && inputs.timeout-minutes != '0' && inputs.timeout-minutes || (startsWith(inputs.runner, 'warp-') && '145' || '360') }}
 
   publish-release:
     needs: build

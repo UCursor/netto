@@ -10,6 +10,10 @@ inputs:
   save_artifact:
     description: Save the build tree for another job
     default: true
+  single_stage:
+    description: Compile straight through without the 2.2-hour stage pause/zipping
+    required: false
+    default: false
   arm:
     description: Build arm binary
     required: false

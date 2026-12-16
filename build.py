@@ -13,6 +13,7 @@ Helium build script for Windows
 """
 
 import argparse
+import shutil
 import time
 
 from scripts import DOWNLOAD_CACHE, OUT_DIR, SOURCE_TREE, gn, remoteexec, source
@@ -52,6 +53,12 @@ def parse_args():
     )
 
     parser.add_argument(
+        '--no-stage-timeout',
+        action='store_true',
+        help='Disable the 2.2-hour CI stage pause and compile straight through in one job',
+    )
+
+    parser.add_argument(
         '--arm',
         action='store_true'
     )
@@ -88,6 +95,8 @@ def prepare_source(args):
         ExtractorEnum.SEVENZIP: args.sevenz_path,
         ExtractorEnum.WINRAR: args.winrar_path,
     })
+    if args.ci and DOWNLOAD_CACHE.exists():
+        shutil.rmtree(DOWNLOAD_CACHE, ignore_errors=True)
     source.prune()
 
     if args.dev:
@@ -127,9 +136,11 @@ def main():
         gn.gen()
 
     timeout = None
-    if args.ci:
+    if args.ci and not args.no_stage_timeout:
         timeout = int(_CI_STAGE_SECONDS - (int(time.time()) - args.ci))
         print(f"{timeout} seconds left for build")
+    elif args.ci and args.no_stage_timeout:
+        print("Single-stage CI mode: stage pause disabled, compiling straight through")
 
     gn.autoninja(gn.RELEASE_TARGETS, args.thread_count, timeout)
 

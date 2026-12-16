@@ -23,6 +23,11 @@ runs:
       run: |
         $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
         $vsPath = (& $vswhere -products * -prerelease -latest -property installationPath).Trim()
+        $vsVer = (& $vswhere -products * -prerelease -latest -property installationVersion).Trim()
+        Write-Host "Detected Visual Studio $vsVer at $vsPath"
+        if ($vsVer -and ([int]($vsVer.Split('.')[0]) -lt 18)) {
+          Write-Host "::warning::Chromium 159 expects Visual Studio 2026 (v18.x, e.g. warp-windows-2025-vs2026-x64-16x); detected v$vsVer"
+        }
         $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
         Write-Host "Checking $vcvars with amd64_x86 10.0.28000.0..."
         cmd /c "`"$vcvars`" amd64_x86 10.0.28000.0 && echo VCVARS_X86_OK"
@@ -30,8 +35,13 @@ runs:
     - name: Init
       shell: pwsh
       run: |
-        $workDir = if (Test-Path "D:\") { "D:\helium-windows" } else { "C:\helium-windows" }
+        $bestDrive = Get-PSDrive C,D -ErrorAction SilentlyContinue |
+          Where-Object { $_.Free -gt 0 } |
+          Sort-Object Free -Descending |
+          Select-Object -First 1
+        $workDir = "$($bestDrive.Name):\helium-windows"
         "HELIUM_WORK_DIR=$workDir" >> $env:GITHUB_ENV
+        Write-Host "Selected work dir: $workDir ($([math]::Round($bestDrive.Free/1GB,1)) GB free)"
         Copy-Item -Path . -Destination $workDir -Recurse
         Get-PSDrive C,D -ErrorAction SilentlyContinue | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
     - name: Set up Node.js 24

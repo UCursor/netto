@@ -11,6 +11,14 @@ on:
       from-artifact:
         required: true
         type: boolean
+      single-stage:
+        required: false
+        type: boolean
+        default: false
+      timeout-minutes:
+        required: false
+        type: string
+        default: '360'
     secrets:
       AZURE_TENANT_ID:
         required: false
@@ -40,6 +48,7 @@ env:
 jobs:
   build:
     runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ fromJSON(inputs.timeout-minutes) }}
     outputs:
       finished: ${{ steps.stage.outputs.finished }}
       version: ${{ steps.package.outputs.version }}
@@ -54,11 +63,14 @@ jobs:
           arm: ${{ inputs.arch == 'arm64' }}
           from_artifact: ${{ inputs.from-artifact }}
           package_here: true
+          save_artifact: ${{ !inputs.single-stage }}
+          single_stage: ${{ inputs.single-stage }}
       - uses: ./.github/actions/package
         id: package
         if: steps.stage.outputs.package_here == 'true'
         with:
           from_artifact: false
+          single_stage: ${{ inputs.single-stage }}
           arch: ${{ inputs.arch }}
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
