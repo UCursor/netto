@@ -21,14 +21,17 @@ async function run() {
 
     const artifact = new DefaultArtifactClient();
     const artifactName = arm ? 'build-artifact-arm64' : 'build-artifact-x86_64';
-    const artifactDir = fs.existsSync('D:\\') ? 'D:\\netto-stage' : 'C:\\helium-windows';
+    const workDir = process.env.HELIUM_WORK_DIR || (fs.existsSync('D:\\') ? 'D:\\helium-windows' : 'C:\\helium-windows');
+    const buildDir = path.join(workDir, 'build');
+    const artifactDir = fs.existsSync('D:\\') ? 'D:\\netto-stage' : workDir;
     const artifactZip = path.join(artifactDir, 'artifacts.zip');
     if (from_artifact && !upload_final) {
         fs.mkdirSync(artifactDir, {recursive: true});
+        fs.mkdirSync(buildDir, {recursive: true});
         const artifactInfo = await artifact.getArtifact(artifactName);
         await artifact.downloadArtifact(artifactInfo.artifact.id, {path: artifactDir});
         await exec.exec('7z', ['x', artifactZip,
-            '-oC:\\helium-windows\\build', '-y']);
+            `-o${buildDir}`, '-y']);
         await io.rmRF(artifactZip);
     }
 
@@ -83,11 +86,11 @@ async function run() {
     }
 
     await exec.exec('python', ['-m', 'pip', 'install', 'requests', 'Pillow'], {
-        cwd: 'C:\\helium-windows',
+        cwd: workDir,
         ignoreReturnCode: true
     });
     const retCode = await exec.exec('python', args, {
-        cwd: 'C:\\helium-windows',
+        cwd: workDir,
         ignoreReturnCode: true
     });
 
@@ -104,7 +107,7 @@ async function run() {
     if (!package_here && core.getBooleanInput('save_artifact')) {
         fs.mkdirSync(artifactDir, {recursive: true});
         await exec.exec('7z', ['a', '-tzip', artifactZip,
-            'C:\\helium-windows\\build\\src', '-mx=3', '-mtc=on'], {ignoreReturnCode: true});
+            path.join(buildDir, 'src'), '-mx=3', '-mtc=on'], {ignoreReturnCode: true});
         for (let i = 0; i < 5; ++i) {
             try {
                 await artifact.deleteArtifact(artifactName);

@@ -58,7 +58,7 @@ runs:
     - name: Package release (signed when Azure secrets are set, unsigned otherwise)
       id: release
       shell: pwsh
-      working-directory: C:\helium-windows
+      working-directory: ${{ env.HELIUM_WORK_DIR }}
       env:
         TARGET_ARCH: ${{ inputs.arch == 'arm64' && 'arm64' || 'x64' }}
         AZURE_TENANT_ID: ${{ inputs.azure-tenant-id }}
@@ -83,7 +83,7 @@ runs:
         } else {
           python package.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          "artifacts=C:\helium-windows\build" >> $env:GITHUB_OUTPUT
+          "artifacts=$($env:HELIUM_WORK_DIR)\build" >> $env:GITHUB_OUTPUT
         }
 
     - name: Upload symbols
@@ -91,9 +91,9 @@ runs:
       with:
         name: netto-windows-${{ inputs.arch }}-symbols
         path: |
-          C:\helium-windows\build\src\out\Default\*.pdb
-          C:\helium-windows\build\src\out\Default\*.exe
-          C:\helium-windows\build\src\out\Default\*.dll
+          ${{ env.HELIUM_WORK_DIR }}\build\src\out\Default\*.pdb
+          ${{ env.HELIUM_WORK_DIR }}\build\src\out\Default\*.exe
+          ${{ env.HELIUM_WORK_DIR }}\build\src\out\Default\*.dll
         if-no-files-found: error
         retention-days: 4
         overwrite: true

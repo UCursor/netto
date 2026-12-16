@@ -30,11 +30,9 @@ runs:
     - name: Init
       shell: pwsh
       run: |
-        Copy-Item -Path . -Destination "C:\helium-windows" -Recurse
-        if (Test-Path "D:\") {
-          New-Item -ItemType Directory -Force -Path "D:\helium-build" | Out-Null
-          cmd /c 'mklink /J "C:\helium-windows\build" "D:\helium-build"'
-        }
+        $workDir = if (Test-Path "D:\") { "D:\helium-windows" } else { "C:\helium-windows" }
+        "HELIUM_WORK_DIR=$workDir" >> $env:GITHUB_ENV
+        Copy-Item -Path . -Destination $workDir -Recurse
         Get-PSDrive C,D -ErrorAction SilentlyContinue | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
     - name: Set up Node.js 24
       uses: actions/setup-node@v4
