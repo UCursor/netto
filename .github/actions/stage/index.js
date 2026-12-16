@@ -30,8 +30,12 @@ async function run() {
     if (from_artifact && !upload_final) {
         fs.mkdirSync(artifactDir, {recursive: true});
         fs.mkdirSync(buildDir, {recursive: true});
-        const artifactInfo = await artifact.getArtifact(artifactName);
-        await artifact.downloadArtifact(artifactInfo.artifact.id, {path: artifactDir});
+        if (!fs.existsSync(artifactZip)) {
+            const artifactInfo = await artifact.getArtifact(artifactName);
+            await artifact.downloadArtifact(artifactInfo.artifact.id, {path: artifactDir});
+        } else {
+            console.log(`Using pre-downloaded checkpoint archive: ${artifactZip}`);
+        }
         await exec.exec('7z', ['x', artifactZip,
             `-o${buildDir}`, '-y']);
         await io.rmRF(artifactZip);

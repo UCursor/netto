@@ -25,6 +25,11 @@ on:
         type: string
         description: 'Hard job timeout in minutes (blank = auto: 145 on warp-* to guard ~$10 credit, 360 on GitHub)'
         default: ''
+      resume-run-id:
+        required: false
+        type: string
+        description: 'Optional GitHub Actions run ID to resume from its saved build-artifact checkpoint'
+        default: ''
       do-release:
         required: false
         type: boolean
@@ -33,6 +38,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -51,6 +57,7 @@ jobs:
       runs-on: ${{ inputs.runner || 'windows-2025' }}
       single-stage: ${{ inputs.single-stage || startsWith(inputs.runner, 'warp-') }}
       timeout-minutes: ${{ inputs.timeout-minutes != '' && inputs.timeout-minutes != '0' && inputs.timeout-minutes || (startsWith(inputs.runner, 'warp-') && '145' || '360') }}
+      resume-run-id: ${{ inputs.resume-run-id }}
 
   publish-release:
     needs: build

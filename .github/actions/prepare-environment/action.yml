@@ -40,7 +40,9 @@ runs:
           Sort-Object Free -Descending |
           Select-Object -First 1
         $workDir = "$($bestDrive.Name):\helium-windows"
+        $stageDir = "$($bestDrive.Name):\netto-stage"
         "HELIUM_WORK_DIR=$workDir" >> $env:GITHUB_ENV
+        "HELIUM_STAGE_DIR=$stageDir" >> $env:GITHUB_ENV
         Write-Host "Selected work dir: $workDir ($([math]::Round($bestDrive.Free/1GB,1)) GB free)"
         Copy-Item -Path . -Destination $workDir -Recurse
         Get-PSDrive C,D -ErrorAction SilentlyContinue | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
