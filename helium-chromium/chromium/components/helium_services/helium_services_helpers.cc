@@ -165,8 +165,7 @@ GURL GetBrowserUpdateURL(const PrefService& prefs) {
 #endif
 }
 
-constexpr char kComponentServerUrl[] = "";
-
+// Netto strips upstream Helium component server endpoints by default.
 // Duplicated from helium_flag_choices.h to avoid importing it.
 constexpr char kComponentServerUrlCommandLine[] = "custom-component-server-url";
 
@@ -190,15 +189,12 @@ GURL GetComponentUpdateURL(const PrefService* prefs) {
         return user_url->Resolve("/com");
     }
 
-    if (kComponentServerUrl[0] == '\0') {
-        return GetDummyURL();
-    }
-
-    return GURL(kComponentServerUrl);
+    return GetDummyURL();
 }
 
 bool IsHeliumComponentServerURL(const GURL& url) {
-    return kComponentServerUrl[0] != '\0' && url == GURL(kComponentServerUrl);
+    (void)url;
+    return false;
 }
 
 GURL GetUBlockAssetsURL(const PrefService& prefs) {

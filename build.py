@@ -16,7 +16,7 @@ import argparse
 import shutil
 import time
 
-from scripts import DOWNLOAD_CACHE, OUT_DIR, SOURCE_TREE, gn, remoteexec, source
+from scripts import DOWNLOAD_CACHE, HELIUM_REPO, OUT_DIR, SOURCE_TREE, gn, remoteexec, source
 from scripts.toolchain import make_tmp_paths
 from _common import USE_REGISTRY, ExtractorEnum
 
@@ -128,6 +128,18 @@ def main():
     # In CI, later stages resume from the previous stage's build tree.
     if not args.ci or not (SOURCE_TREE / 'BUILD.gn').exists():
         prepare_source(args)
+    else:
+        overlay_root = HELIUM_REPO / 'chromium'
+        for src_file in overlay_root.rglob('*'):
+            if not src_file.is_file():
+                continue
+            rel = src_file.relative_to(overlay_root)
+            dst_file = SOURCE_TREE / rel
+            new_bytes = src_file.read_bytes()
+            if not dst_file.exists() or dst_file.read_bytes() != new_bytes:
+                dst_file.parent.mkdir(parents=True, exist_ok=True)
+                dst_file.write_bytes(new_bytes)
+                print(f"Synced updated overlay file into resumed tree: {rel}")
 
     if not args.ci or not OUT_DIR.exists():
         gn.write_args(args.arm, args.dev)
