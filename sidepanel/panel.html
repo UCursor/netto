@@ -9,31 +9,40 @@
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
+    <canvas id="matrix-bg" class="matrix-bg" aria-hidden="true"></canvas>
+
     <header class="topbar">
       <div class="brand-block">
-        <img src="icons/icon-48.png" width="24" height="24" alt="" class="brand-icon" />
+        <svg class="brand-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <rect x="2.25" y="2.25" width="19.5" height="19.5" rx="6" stroke="currentColor" stroke-width="1.6" />
+          <path d="M12 6.5C12.7 10.1 13.9 11.3 17.5 12C13.9 12.7 12.7 13.9 12 17.5C11.3 13.9 10.1 12.7 6.5 12C10.1 11.3 11.3 10.1 12 6.5Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+        </svg>
         <div class="brand-copy">
-          <h1>Netto</h1>
+          <div class="brand-title-row">
+            <h1>Netto</h1>
+            <div id="connection-line" class="connection-pill" data-state="needs-setup" role="status" aria-live="polite">
+              <span class="connection-dot" aria-hidden="true"></span>
+              <span id="connection-copy" class="connection-copy">Setup</span>
+              <button id="btn-connect" class="pill-action" type="button">Connect</button>
+              <button id="btn-takeover" class="pill-action takeover-button" type="button" hidden>Step in</button>
+              <button id="btn-resume" class="pill-action" type="button" hidden>Resume</button>
+            </div>
+          </div>
           <p id="tab-title" class="page-title" title="">No active page</p>
         </div>
       </div>
       <div class="top-actions">
+        <button id="btn-shader-toggle" class="icon-button" type="button" aria-pressed="true" aria-label="Toggle OLED matrix background" title="Toggle matrix shader">
+          <span class="material-symbols" aria-hidden="true">grid_view</span>
+        </button>
         <button id="btn-new-chat" class="icon-button" type="button" aria-label="New chat" title="New chat">
           <span class="material-symbols" aria-hidden="true">add</span>
         </button>
-        <button id="btn-connections" class="icon-button" type="button" aria-label="Connections" title="Connections">
-          <span class="material-symbols" aria-hidden="true">settings</span>
+        <button id="btn-connections" class="icon-button" type="button" aria-label="Connections & keys" title="Connections">
+          <span class="material-symbols" aria-hidden="true">tune</span>
         </button>
       </div>
     </header>
-
-    <div id="connection-line" class="connection-line" data-state="needs-setup" role="status" aria-live="polite">
-      <span class="connection-dot" aria-hidden="true"></span>
-      <span id="connection-copy">Connect a model to start</span>
-      <button id="btn-connect" class="text-button" type="button">Connect</button>
-      <button id="btn-takeover" class="text-button takeover-button" type="button" hidden>Step in</button>
-      <button id="btn-resume" class="text-button" type="button" hidden>Resume agent</button>
-    </div>
 
     <section id="help-banner" class="help-banner" role="alert" aria-live="assertive" hidden>
       <div class="help-banner-head">
@@ -52,14 +61,29 @@
 
     <main class="chat-layout">
       <section id="empty-state" class="empty-state" aria-label="New conversation">
-        <img src="icons/icon-48.png" width="28" height="28" alt="" class="empty-mark" />
-        <h2>What can I help with?</h2>
-        <p>Ask reads the active page as clean Markdown. Switch to Agent when you want Netto to click, fill, or inspect visually.</p>
-        <button id="btn-suggest-summary" class="suggestion" type="button">
-          <span class="material-symbols" aria-hidden="true">visibility</span>
-          <span>Summarize this page</span>
-          <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
-        </button>
+        <svg class="empty-svg" viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="27" height="27" rx="8.5" stroke="currentColor" stroke-width="1.6" />
+          <path d="M16 8.2C17 13.3 18.7 15 23.8 16C18.7 17 17 18.7 16 23.8C15 18.7 13.3 17 8.2 16C13.3 15 15 13.3 16 8.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+        </svg>
+        <h2>Netto Assistant</h2>
+        <p>Read pages as clean Markdown in Ask mode, or switch to Agent for visual tab control.</p>
+        <div class="suggestion-list">
+          <button id="btn-suggest-summary" class="suggestion" type="button">
+            <span class="material-symbols" aria-hidden="true">article</span>
+            <span>Summarize this page</span>
+            <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
+          </button>
+          <button id="btn-suggest-links" class="suggestion" type="button">
+            <span class="material-symbols" aria-hidden="true">link</span>
+            <span>Extract key links</span>
+            <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
+          </button>
+          <button id="btn-suggest-code" class="suggestion" type="button">
+            <span class="material-symbols" aria-hidden="true">code</span>
+            <span>Inspect page structure</span>
+            <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
+          </button>
+        </div>
       </section>
 
       <section id="messages" class="messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text"></section>
@@ -99,10 +123,20 @@
               <button id="btn-context-menu" class="icon-button attach-button" type="button" aria-label="Attach page context" aria-expanded="false" aria-controls="context-menu" title="Attach page context">
                 <span class="material-symbols" aria-hidden="true">attach_file</span>
               </button>
-              <label class="select-wrap mode-select-wrap" aria-label="Chat mode">
+              <label class="select-wrap mode-select-wrap" aria-label="Chat mode" title="Mode">
                 <select id="mode-picker">
-                  <option value="ask">Ask (Read)</option>
+                  <option value="ask">Ask</option>
                   <option value="agent">Agent</option>
+                </select>
+                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+              </label>
+              <label class="select-wrap effort-select-wrap" aria-label="Reasoning effort" title="Reasoning effort">
+                <select id="effort-picker">
+                  <option value="low">Low</option>
+                  <option value="medium">Med</option>
+                  <option value="high" selected>High</option>
+                  <option value="xhigh">XHigh</option>
+                  <option value="max">Max</option>
                 </select>
                 <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
               </label>
@@ -111,10 +145,10 @@
               <div class="model-menu-wrap">
                 <button id="btn-model-menu" class="model-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu" title="Choose model">
                   <span id="model-provider-icon" class="provider-icon" aria-hidden="true"></span>
-                  <span id="model-trigger-label" class="model-trigger-label">Choose model</span>
+                  <span id="model-trigger-label" class="model-trigger-label">Gemini 4 Neon</span>
                   <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
                 </button>
-                <div id="model-menu" class="model-menu" role="listbox" aria-label="Curated models" hidden></div>
+                <div id="model-menu" class="model-menu" role="listbox" aria-label="Models" hidden></div>
               </div>
               <button id="btn-send" class="send-button" type="submit" aria-label="Send message" title="Send message">
                 <span class="material-symbols" aria-hidden="true">arrow_upward</span>
@@ -135,7 +169,6 @@
             <span><strong>Attach Code Markdown</strong><small>HTML structure, scripts, and hidden DOM nodes</small></span>
           </button>
         </div>
-        <p class="composer-hint">Enter to send <span aria-hidden="true">·</span> Shift+Enter for a new line</p>
       </form>
     </main>
 
@@ -144,7 +177,7 @@
         <header class="dialog-header">
           <div>
             <h2 id="dialog-title">Connections</h2>
-            <p>Choose a model provider and connect Netto’s local browser agent.</p>
+            <p>Manage provider keys, custom endpoints, and local Netto browser control.</p>
           </div>
           <button id="btn-close-dialog" class="icon-button" type="button" aria-label="Close connections">
             <span class="material-symbols" aria-hidden="true">close</span>
@@ -160,9 +193,11 @@
             <span>Provider</span>
             <span class="select-wrap settings-select-wrap">
               <select id="provider-picker">
+                <option value="gemini">Google Gemini</option>
                 <option value="openai">OpenAI</option>
                 <option value="anthropic">Anthropic</option>
-                <option value="gemini">Google Gemini</option>
+                <option value="fable">Fable</option>
+                <option value="groq">Groq</option>
                 <option value="ollama">Ollama (local)</option>
               </select>
               <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
@@ -173,9 +208,9 @@
             <input id="api-key-input" type="password" autocomplete="off" placeholder="Paste your provider API key" />
           </label>
           <label class="field" id="endpoint-field" hidden>
-            <span>Ollama address</span>
+            <span id="endpoint-label">API address</span>
             <input id="endpoint-input" type="url" inputmode="url" placeholder="http://localhost:11434" />
-            <small class="field-hint">If Ollama rejects the panel, set <code>OLLAMA_ORIGINS=chrome-extension://*</code> and restart Ollama.</small>
+            <small id="endpoint-hint" class="field-hint">If Ollama rejects the panel, set <code>OLLAMA_ORIGINS=chrome-extension://*</code> and restart Ollama.</small>
           </label>
           <div class="field">
             <span>Model</span>
@@ -193,10 +228,10 @@
           </div>
           <label class="checkbox-field">
             <input id="show-all-models" type="checkbox" />
-            <span>Show all provider models (including legacy/experimental)</span>
+            <span>Show all live provider models</span>
           </label>
-          <button id="btn-test-provider" class="outline-button test-button" type="button">Test provider</button>
-          <p id="provider-note" class="field-note" role="status" aria-live="polite">API keys stay in this browser profile and are sent directly to the selected provider.</p>
+          <button id="btn-test-provider" class="outline-button test-button" type="button">Test &amp; load models</button>
+          <p id="provider-note" class="field-note" role="status" aria-live="polite">Keys are stored locally in this profile and sent only to your chosen provider.</p>
         </section>
 
         <section class="settings-section browser-section" aria-labelledby="browser-heading">
@@ -209,7 +244,7 @@
             <input id="agent-url-input" type="url" inputmode="url" value="http://127.0.0.1:47910" />
           </label>
           <div class="browser-tools-row">
-            <p id="browser-note" class="field-note" role="status" aria-live="polite">Connects automatically to Netto’s local browser agent.</p>
+            <p id="browser-note" class="field-note" role="status" aria-live="polite">Auto-connects locally with zero tokens required.</p>
             <button id="btn-test-browser" class="outline-button" type="button">Reconnect</button>
           </div>
         </section>

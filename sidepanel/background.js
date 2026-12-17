@@ -1,8 +1,11 @@
-chrome.runtime.onInstalled.addListener(() => {
+function enableActionSidePanel() {
   if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {})
   }
-})
+}
+
+chrome.runtime.onInstalled.addListener(enableActionSidePanel)
+chrome.runtime.onStartup.addListener(enableActionSidePanel)
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (chrome.sidePanel && chrome.sidePanel.open && tab && tab.windowId) {
@@ -16,7 +19,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === 'netto-notify' && chrome.notifications) {
     chrome.notifications.create(`netto-help-${Date.now()}`, {
       type: 'basic',
-      iconUrl: 'icons/icon-128.png',
+      iconUrl: 'icons/assistant-128.png',
       title: msg.title || 'Netto needs your help',
       message: msg.message || 'Please step in to complete this action in the browser.',
       priority: 2,
