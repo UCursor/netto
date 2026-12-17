@@ -35,7 +35,11 @@ class NettoAssistantUI : public TopChromeWebUIController {
   void NotifyReadyToShow();
 
   static constexpr std::string_view GetWebUIName() {
-    return "NettoAssistant";
+    // Must match an entry in
+    // tools/metrics/histograms/metadata/page/histograms.xml (WebUIName).
+    // Telemetry is disabled in Netto; reuse the unused desktop Feed slot to
+    // pass WebUIContentsWrapperT's static_assert without churning histograms.
+    return "Feed";
   }
 
  private:

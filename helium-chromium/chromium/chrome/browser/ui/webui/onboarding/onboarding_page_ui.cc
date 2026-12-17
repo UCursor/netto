@@ -31,15 +31,14 @@
 #endif
 
 HeliumOnboardingPage::HeliumOnboardingPage(content::WebUI* web_ui)
+    : HeliumOnboardingPage(web_ui, chrome::kHeliumSetupHost) {}
+
+HeliumOnboardingPage::HeliumOnboardingPage(content::WebUI* web_ui,
+                                           std::string_view host)
     : WebUIController(web_ui) {
   content::BrowserContext* browser_context =
       web_ui->GetWebContents()->GetBrowserContext();
   Profile* profile = Profile::FromBrowserContext(browser_context);
-  const std::string_view host =
-      web_ui->GetWebContents()->GetVisibleURL().host() ==
-              chrome::kNettoWelcomeHost
-          ? std::string_view(chrome::kNettoWelcomeHost)
-          : std::string_view(chrome::kHeliumSetupHost);
   content::WebUIDataSource* source =
       content::WebUIDataSource::CreateAndAdd(profile, std::string(host));
 
@@ -71,3 +70,8 @@ HeliumOnboardingPage::HeliumOnboardingPage(content::WebUI* web_ui)
 }
 
 HeliumOnboardingPage::~HeliumOnboardingPage() = default;
+
+HeliumWelcomePage::HeliumWelcomePage(content::WebUI* web_ui)
+    : HeliumOnboardingPage(web_ui, chrome::kNettoWelcomeHost) {}
+
+HeliumWelcomePage::~HeliumWelcomePage() = default;
