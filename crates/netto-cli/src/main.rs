@@ -3,7 +3,18 @@ use clap::{Parser, Subcommand};
 use image::imageops::{FilterType, overlay};
 use image::{DynamicImage, GenericImageView, ImageFormat, Rgba, RgbaImage};
 use std::fs;
+use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
+use std::process::{Command as ProcessCommand, Stdio};
+use std::time::Duration;
+
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const DETACHED_PROCESS: u32 = 0x0000_0008;
 
 #[derive(Parser)]
 #[command(name = "netto-cli", version, about = "Netto Helium-fork branding, verification, and Rust core CLI")]
@@ -26,6 +37,27 @@ enum Command {
     Bang { query: Vec<String> },
     /// Test Netto's native Rust tracking-parameter stripper
     CleanUrl { url: String },
+    /// Ensure netto-agent (ACP + CDP) is running silently and launch Netto browser
+    Launch {
+        /// Optional path to Netto chrome.exe (auto-detected under %LOCALAPPDATA%\Netto\portable)
+        #[arg(long)]
+        browser: Option<PathBuf>,
+        /// Optional path to netto-agent.exe
+        #[arg(long)]
+        agent: Option<PathBuf>,
+        /// Optional user-data-dir (defaults to %LOCALAPPDATA%\Netto\netto-profile)
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        /// Chromium remote debugging port
+        #[arg(long, default_value_t = 9222)]
+        cdp_port: u16,
+        /// Local netto-agent HTTP/ACP port
+        #[arg(long, default_value_t = 47910)]
+        agent_port: u16,
+        /// Optional URLs or extra Chromium arguments to open
+        #[arg(trailing_var_arg = true)]
+        extra_args: Vec<String>,
+    },
 }
 
 const NETTO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
@@ -285,9 +317,149 @@ fn run_verify(root: &Path) -> Result<()> {
     check_png_dims(&b.join("product_logo_white_200.png"), 280, 64)?;
     check_png_dims(&b.join("product_logo_22_mono.png"), 22, 22)?;
 
+    // 8. Verify native built-in Netto Assistant WebUI, vector icon, and C++ patch
+    let assistant_dir = hc.join("chromium/components/netto_assistant");
+    for req in ["BUILD.gn", "util/generate_grd.py", "dist/index.html", "dist/panel.css", "dist/panel.js"] {
+        if !assistant_dir.join(req).exists() {
+            bail!("Missing native assistant file: {}", assistant_dir.join(req).display());
+        }
+    }
+    for req in [
+        "chromium/chrome/app/vector_icons/netto_assistant.icon",
+        "chromium/chrome/browser/ui/webui/side_panel/netto_assistant/netto_assistant_ui.cc",
+        "chromium/chrome/browser/ui/views/side_panel/netto_assistant/netto_assistant_side_panel_coordinator.cc",
+        "patches/helium/ui/netto-native-assistant.patch",
+    ] {
+        if !hc.join(req).exists() {
+            bail!("Missing native Chromium assistant integration: {}", hc.join(req).display());
+        }
+    }
+
     println!(
-        "OK: verified {shared_count} shared patches + {win_count} Windows patches, OLED palette, Netto branding, stripped Helium cloud URLs, local OLED onboarding, and all 7 branding PNGs."
+        "OK: verified {shared_count} shared patches + {win_count} Windows patches, OLED palette, Netto branding, stripped Helium cloud URLs, local OLED onboarding, native built-in Assistant, and all 7 branding PNGs."
     );
+    Ok(())
+}
+
+fn find_local_app_data() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+}
+
+fn detect_netto_browser() -> Option<PathBuf> {
+    let base = find_local_app_data()?.join("Netto").join("portable");
+    if let Ok(entries) = fs::read_dir(&base) {
+        let mut candidates: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path().join("chrome.exe"))
+            .filter(|p| p.is_file())
+            .collect();
+        candidates.sort();
+        if let Some(latest) = candidates.pop() {
+            return Some(latest);
+        }
+    }
+    let installed = find_local_app_data()?
+        .join("Netto")
+        .join("Application")
+        .join("chrome.exe");
+    if installed.is_file() {
+        return Some(installed);
+    }
+    None
+}
+
+fn detect_netto_agent(root: &Path) -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let sibling = dir.join(if cfg!(windows) { "netto-agent.exe" } else { "netto-agent" });
+            if sibling.is_file() {
+                return Some(sibling);
+            }
+        }
+    }
+    if let Some(la) = find_local_app_data() {
+        let bin = la.join("Netto").join("bin").join("netto-agent.exe");
+        if bin.is_file() {
+            return Some(bin);
+        }
+    }
+    let repo_bin = root.join("target").join("release").join("netto-agent.exe");
+    if repo_bin.is_file() {
+        return Some(repo_bin);
+    }
+    None
+}
+
+fn is_port_listening(port: u16) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    TcpStream::connect_timeout(&addr, Duration::from_millis(120)).is_ok()
+}
+
+fn run_launch(
+    root: &Path,
+    browser: Option<PathBuf>,
+    agent: Option<PathBuf>,
+    profile: Option<PathBuf>,
+    cdp_port: u16,
+    agent_port: u16,
+    extra_args: Vec<String>,
+) -> Result<()> {
+    let browser_exe = browser
+        .or_else(detect_netto_browser)
+        .ok_or_else(|| anyhow::anyhow!("Could not find Netto chrome.exe. Pass --browser <path>."))?;
+
+    let profile_dir = profile.unwrap_or_else(|| {
+        find_local_app_data()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("Netto")
+            .join("netto-profile")
+    });
+    fs::create_dir_all(&profile_dir)?;
+
+    if !is_port_listening(agent_port) {
+        if let Some(agent_exe) = agent.or_else(|| detect_netto_agent(root)) {
+            let mut cmd = ProcessCommand::new(&agent_exe);
+            cmd.arg("--cdp-port")
+                .arg(cdp_port.to_string())
+                .arg("serve")
+                .arg("--port")
+                .arg(agent_port.to_string())
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            #[cfg(windows)]
+            {
+                cmd.creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS);
+            }
+            cmd.spawn()
+                .with_context(|| format!("Failed to start {}", agent_exe.display()))?;
+            println!("Started netto-agent silently on 127.0.0.1:{agent_port}");
+        } else {
+            eprintln!("Warning: netto-agent binary not found; launching browser without ACP agent.");
+        }
+    } else {
+        println!("netto-agent already running on 127.0.0.1:{agent_port}");
+    }
+
+    let mut chrome = ProcessCommand::new(&browser_exe);
+    chrome
+        .arg(format!("--remote-debugging-port={cdp_port}"))
+        .arg(format!("--user-data-dir={}", profile_dir.display()))
+        .arg("--no-first-run")
+        .args(&extra_args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        chrome.creation_flags(DETACHED_PROCESS);
+    }
+    chrome
+        .spawn()
+        .with_context(|| format!("Failed to launch {}", browser_exe.display()))?;
+    println!("Launched Netto from {}", browser_exe.display());
     Ok(())
 }
 
@@ -308,6 +480,22 @@ fn main() -> Result<()> {
             println!("{}", netto_core::strip_tracking_params(&url));
             Ok(())
         }
+        Command::Launch {
+            browser,
+            agent,
+            profile,
+            cdp_port,
+            agent_port,
+            extra_args,
+        } => run_launch(
+            &cli.root,
+            browser,
+            agent,
+            profile,
+            cdp_port,
+            agent_port,
+            extra_args,
+        ),
     }
 }
 
