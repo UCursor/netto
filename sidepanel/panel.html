@@ -13,7 +13,7 @@
 
     <header class="topbar">
       <div class="brand-block">
-        <svg class="brand-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+        <svg class="brand-svg" viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true">
           <rect x="2.25" y="2.25" width="19.5" height="19.5" rx="6" stroke="currentColor" stroke-width="1.6" />
           <path d="M12 6.5C12.7 10.1 13.9 11.3 17.5 12C13.9 12.7 12.7 13.9 12 17.5C11.3 13.9 10.1 12.7 6.5 12C10.1 11.3 11.3 10.1 12 6.5Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
         </svg>
@@ -22,31 +22,46 @@
             <h1>Netto</h1>
             <div id="connection-line" class="connection-pill" data-state="needs-setup" role="status" aria-live="polite">
               <span class="connection-dot" aria-hidden="true"></span>
-              <span id="connection-copy" class="connection-copy">Setup</span>
-              <button id="btn-connect" class="pill-action" type="button">Connect</button>
+              <span id="connection-copy" class="connection-copy">Connecting</span>
+              <button id="btn-connect" class="pill-action" type="button" hidden>Setup</button>
               <button id="btn-takeover" class="pill-action takeover-button" type="button" hidden>Step in</button>
               <button id="btn-resume" class="pill-action" type="button" hidden>Resume</button>
             </div>
           </div>
-          <p id="tab-title" class="page-title" title="">No active page</p>
+          <p id="tab-title" class="page-title" title="">Active tab</p>
         </div>
       </div>
       <div class="top-actions">
         <button id="btn-shader-toggle" class="icon-button" type="button" aria-pressed="true" aria-label="Toggle OLED matrix background" title="Toggle matrix shader">
-          <span class="material-symbols" aria-hidden="true">grid_view</span>
+          <svg class="icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="5.5" height="5.5" rx="1.5" />
+            <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.5" />
+            <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.5" />
+            <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.5" />
+          </svg>
         </button>
         <button id="btn-new-chat" class="icon-button" type="button" aria-label="New chat" title="New chat">
-          <span class="material-symbols" aria-hidden="true">add</span>
+          <svg class="icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M10 4.25v11.5M4.25 10h11.5" />
+          </svg>
         </button>
-        <button id="btn-connections" class="icon-button" type="button" aria-label="Connections & keys" title="Connections">
-          <span class="material-symbols" aria-hidden="true">tune</span>
+        <button id="btn-connections" class="icon-button" type="button" aria-label="Providers and connections" title="Providers &amp; connections">
+          <svg class="icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M3.5 6h9M15.5 6h1M3.5 14h2M8.5 14h8" />
+            <circle cx="14" cy="6" r="1.75" />
+            <circle cx="7" cy="14" r="1.75" />
+          </svg>
         </button>
       </div>
     </header>
 
     <section id="help-banner" class="help-banner" role="alert" aria-live="assertive" hidden>
       <div class="help-banner-head">
-        <span class="material-symbols help-icon" aria-hidden="true">pan_tool</span>
+        <svg class="help-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 3.2 17.2 16H2.8L10 3.2Z" />
+          <path d="M10 8v3.6" />
+          <circle cx="10" cy="13.9" r="0.65" fill="currentColor" stroke="none" />
+        </svg>
         <div class="help-banner-copy">
           <strong id="help-title">Needs your help</strong>
           <p id="help-reason">Complete the required step in the page before resuming.</p>
@@ -61,57 +76,79 @@
 
     <main class="chat-layout">
       <section id="empty-state" class="empty-state" aria-label="New conversation">
-        <svg class="empty-svg" viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
-          <rect x="2.5" y="2.5" width="27" height="27" rx="8.5" stroke="currentColor" stroke-width="1.6" />
-          <path d="M16 8.2C17 13.3 18.7 15 23.8 16C18.7 17 17 18.7 16 23.8C15 18.7 13.3 17 8.2 16C13.3 15 15 13.3 16 8.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+        <svg class="empty-svg" viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="27" height="27" rx="8.5" stroke="currentColor" stroke-width="1.5" />
+          <path d="M16 8.2C17 13.3 18.7 15 23.8 16C18.7 17 17 18.7 16 23.8C15 18.7 13.3 17 8.2 16C13.3 15 15 13.3 16 8.2Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
         </svg>
         <h2>Netto Assistant</h2>
-        <p>Read pages as clean Markdown in Ask mode, or switch to Agent for visual tab control.</p>
+        <p>Read any tab cleanly in Ask mode, or switch to Agent mode for visual browser control.</p>
         <div class="suggestion-list">
           <button id="btn-suggest-summary" class="suggestion" type="button">
-            <span class="material-symbols" aria-hidden="true">article</span>
+            <svg class="icon" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="3" width="12" height="14" rx="2.2" />
+              <path d="M7 7.2h6M7 10.2h6M7 13.2h3.5" />
+            </svg>
             <span>Summarize this page</span>
-            <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
+            <svg class="icon suggestion-arrow" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 14 14 6M8.2 6H14v5.8" />
+            </svg>
           </button>
           <button id="btn-suggest-links" class="suggestion" type="button">
-            <span class="material-symbols" aria-hidden="true">link</span>
+            <svg class="icon" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8.5 11.5 11.5 8.5M7 13l-1.5 1.5a2.6 2.6 0 0 1-3.7-3.7L4 8.6a2.6 2.6 0 0 1 3.7 0M13 7l1.5-1.5a2.6 2.6 0 0 1 3.7 3.7L16 11.4a2.6 2.6 0 0 1-3.7 0" />
+            </svg>
             <span>Extract key links</span>
-            <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
+            <svg class="icon suggestion-arrow" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 14 14 6M8.2 6H14v5.8" />
+            </svg>
           </button>
           <button id="btn-suggest-code" class="suggestion" type="button">
-            <span class="material-symbols" aria-hidden="true">code</span>
+            <svg class="icon" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7.2 6.2 3.4 10l3.8 3.8M12.8 6.2 16.6 10l-3.8 3.8M11 4.8 9 15.2" />
+            </svg>
             <span>Inspect page structure</span>
-            <span class="material-symbols suggestion-arrow" aria-hidden="true">arrow_upward</span>
+            <svg class="icon suggestion-arrow" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 14 14 6M8.2 6H14v5.8" />
+            </svg>
           </button>
         </div>
       </section>
 
       <section id="messages" class="messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text"></section>
-      <div id="activity-row" class="activity-row" role="status" aria-live="polite" hidden>
-        <span class="activity-spinner" aria-hidden="true"></span>
-        <span id="activity-copy">Working</span>
-      </div>
 
       <form id="chat-form" class="composer" autocomplete="off">
         <div id="context-preview" class="context-preview" hidden>
-          <span class="material-symbols" aria-hidden="true">visibility</span>
+          <svg class="icon" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 10s2.8-4.5 7.5-4.5S17.5 10 17.5 10s-2.8 4.5-7.5 4.5S2.5 10 2.5 10Z" />
+            <circle cx="10" cy="10" r="2.2" />
+          </svg>
           <span id="context-label">Page context attached</span>
-          <button id="btn-remove-context" class="icon-button small-icon" type="button" aria-label="Remove page context" title="Remove page context">
-            <span class="material-symbols" aria-hidden="true">close</span>
+          <button id="btn-remove-context" class="icon-button small-icon" type="button" aria-label="Remove page context" title="Remove">
+            <svg class="icon" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+              <path d="M5.5 5.5 14.5 14.5M14.5 5.5l-9 9" />
+            </svg>
           </button>
         </div>
 
-        <div id="context-chips" class="context-chips" aria-label="Read options">
-          <button id="chip-page-md" class="context-chip" type="button" aria-pressed="true" title="Automatically include visible page content as clean Markdown">
-            <span class="material-symbols" aria-hidden="true">article</span>
+        <div id="context-chips" class="context-chips" aria-label="Page context options">
+          <button id="chip-page-md" class="context-chip" type="button" aria-pressed="true" title="Attach clean page Markdown">
+            <svg class="icon" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="3" width="12" height="14" rx="2" />
+              <path d="M7 7.2h6M7 10.2h6M7 13.2h3.5" />
+            </svg>
             <span>Page MD</span>
           </button>
-          <button id="chip-code-md" class="context-chip" type="button" aria-pressed="false" title="Include page HTML, metadata, scripts, and hidden DOM nodes as Markdown">
-            <span class="material-symbols" aria-hidden="true">code</span>
+          <button id="chip-code-md" class="context-chip" type="button" aria-pressed="false" title="Attach HTML, metadata, scripts, and hidden DOM nodes as Markdown">
+            <svg class="icon" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7.2 6.2 3.4 10l3.8 3.8M12.8 6.2 16.6 10l-3.8 3.8" />
+            </svg>
             <span>Code MD</span>
           </button>
-          <button id="chip-screenshot" class="context-chip" type="button" aria-pressed="false" title="Grant permission to attach a screenshot of the active tab">
-            <span class="material-symbols" aria-hidden="true">photo_camera</span>
+          <button id="chip-screenshot" class="context-chip" type="button" aria-pressed="false" title="Capture a visual screenshot of the active tab">
+            <svg class="icon" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7.5A2 2 0 0 1 5 5.5h1.5l1.2-1.8h4.6l1.2 1.8H15a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7Z" />
+              <circle cx="10" cy="10.8" r="2.6" />
+            </svg>
             <span>Screenshot</span>
           </button>
         </div>
@@ -120,25 +157,20 @@
           <textarea id="prompt-input" rows="1" aria-label="Message Netto" placeholder="Ask about this page…"></textarea>
           <div class="composer-footer">
             <div class="composer-left">
-              <button id="btn-context-menu" class="icon-button attach-button" type="button" aria-label="Attach page context" aria-expanded="false" aria-controls="context-menu" title="Attach page context">
-                <span class="material-symbols" aria-hidden="true">attach_file</span>
-              </button>
-              <label class="select-wrap mode-select-wrap" aria-label="Chat mode" title="Mode">
-                <select id="mode-picker">
-                  <option value="ask">Ask</option>
-                  <option value="agent">Agent</option>
-                </select>
-                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
-              </label>
-              <label class="select-wrap effort-select-wrap" aria-label="Reasoning effort" title="Reasoning effort">
+              <div class="mode-segmented" role="radiogroup" aria-label="Assistant mode">
+                <button id="btn-mode-ask" class="mode-seg-btn" type="button" role="radio" aria-checked="true" data-mode="ask">Ask</button>
+                <button id="btn-mode-agent" class="mode-seg-btn" type="button" role="radio" aria-checked="false" data-mode="agent">Agent</button>
+              </div>
+              <label id="effort-wrap" class="select-wrap effort-select-wrap" aria-label="Reasoning effort" title="Reasoning effort">
                 <select id="effort-picker">
                   <option value="low">Low</option>
                   <option value="medium">Med</option>
                   <option value="high" selected>High</option>
                   <option value="xhigh">XHigh</option>
-                  <option value="max">Max</option>
                 </select>
-                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+                <svg class="select-arrow" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m4.5 6.2 3.5 3.6 3.5-3.6" />
+                </svg>
               </label>
             </div>
             <div class="composer-right">
@@ -146,28 +178,24 @@
                 <button id="btn-model-menu" class="model-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu" title="Choose model">
                   <span id="model-provider-icon" class="provider-icon" aria-hidden="true"></span>
                   <span id="model-trigger-label" class="model-trigger-label">Gemini 4 Neon</span>
-                  <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+                  <svg class="select-arrow" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m4.5 6.2 3.5 3.6 3.5-3.6" />
+                  </svg>
                 </button>
                 <div id="model-menu" class="model-menu" role="listbox" aria-label="Models" hidden></div>
               </div>
-              <button id="btn-send" class="send-button" type="submit" aria-label="Send message" title="Send message">
-                <span class="material-symbols" aria-hidden="true">arrow_upward</span>
+              <button id="btn-send" class="send-button" type="submit" aria-label="Send message" title="Send">
+                <svg class="icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 15.5V4.5M5.5 9l4.5-4.5L14.5 9" />
+                </svg>
               </button>
-              <button id="btn-stop" class="send-button stop-button" type="button" aria-label="Stop response" title="Stop response" hidden>
-                <span class="material-symbols" aria-hidden="true">stop</span>
+              <button id="btn-stop" class="send-button stop-button" type="button" aria-label="Stop response" title="Stop" hidden>
+                <svg class="icon" viewBox="0 0 20 20" width="13" height="13" fill="currentColor" aria-hidden="true">
+                  <rect x="5" y="5" width="10" height="10" rx="2" />
+                </svg>
               </button>
             </div>
           </div>
-        </div>
-        <div id="context-menu" class="context-menu" hidden>
-          <button id="btn-add-page-context" type="button">
-            <span class="material-symbols" aria-hidden="true">article</span>
-            <span><strong>Attach Page Markdown</strong><small>Visible headings, text, tables, and controls</small></span>
-          </button>
-          <button id="btn-add-page-code" type="button">
-            <span class="material-symbols" aria-hidden="true">code</span>
-            <span><strong>Attach Code Markdown</strong><small>HTML structure, scripts, and hidden DOM nodes</small></span>
-          </button>
         </div>
       </form>
     </main>
@@ -176,41 +204,52 @@
       <div class="dialog-shell">
         <header class="dialog-header">
           <div>
-            <h2 id="dialog-title">Connections</h2>
-            <p>Manage provider keys, custom endpoints, and local Netto browser control.</p>
+            <h2 id="dialog-title">Providers &amp; Connections</h2>
+            <p>Use local signed-in subscriptions (Antigravity, OpenCode, Codex, Claude Code) via ACP, or add direct API keys.</p>
           </div>
-          <button id="btn-close-dialog" class="icon-button" type="button" aria-label="Close connections">
-            <span class="material-symbols" aria-hidden="true">close</span>
+          <button id="btn-close-dialog" class="icon-button" type="button" aria-label="Close">
+            <svg class="icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+              <path d="M5.5 5.5 14.5 14.5M14.5 5.5l-9 9" />
+            </svg>
           </button>
         </header>
 
+        <section class="settings-section" aria-labelledby="acp-heading">
+          <div class="section-heading">
+            <h3 id="acp-heading">Local Subscriptions (ACP)</h3>
+            <button id="btn-refresh-acp" class="mini-outline-btn" type="button">Refresh</button>
+          </div>
+          <div id="acp-provider-list" class="acp-provider-list"></div>
+        </section>
+
         <section class="settings-section" aria-labelledby="provider-heading">
           <div class="section-heading">
-            <h3 id="provider-heading">AI provider</h3>
-            <span id="provider-state" class="section-state">Not connected</span>
+            <h3 id="provider-heading">Direct API (Optional)</h3>
+            <span id="provider-state" class="section-state">Optional</span>
           </div>
           <label class="field">
-            <span>Provider</span>
+            <span>Direct Provider</span>
             <span class="select-wrap settings-select-wrap">
               <select id="provider-picker">
-                <option value="gemini">Google Gemini</option>
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="fable">Fable</option>
+                <option value="anthropic">Anthropic (Claude 5.5 &amp; Fable 5.2)</option>
+                <option value="openai">OpenAI (GPT-6.3 – 5.4)</option>
+                <option value="gemini">Google Gemini (Direct API)</option>
                 <option value="groq">Groq</option>
-                <option value="ollama">Ollama (local)</option>
+                <option value="ollama">Ollama (Local)</option>
               </select>
-              <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+              <svg class="select-arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m4.5 6.2 3.5 3.6 3.5-3.6" />
+              </svg>
             </span>
           </label>
           <label class="field" id="api-key-field">
-            <span>API key</span>
-            <input id="api-key-input" type="password" autocomplete="off" placeholder="Paste your provider API key" />
+            <span>API Key</span>
+            <input id="api-key-input" type="password" autocomplete="off" placeholder="Paste provider API key" />
           </label>
           <label class="field" id="endpoint-field" hidden>
-            <span id="endpoint-label">API address</span>
+            <span id="endpoint-label">Ollama Address</span>
             <input id="endpoint-input" type="url" inputmode="url" placeholder="http://localhost:11434" />
-            <small id="endpoint-hint" class="field-hint">If Ollama rejects the panel, set <code>OLLAMA_ORIGINS=chrome-extension://*</code> and restart Ollama.</small>
+            <small id="endpoint-hint" class="field-hint">Set <code>OLLAMA_ORIGINS=*</code> if local requests are rejected.</small>
           </label>
           <div class="field">
             <span>Model</span>
@@ -219,10 +258,14 @@
                 <select id="model-settings-picker">
                   <option value="">Choose model</option>
                 </select>
-                <span class="material-symbols select-arrow" aria-hidden="true">expand_more</span>
+                <svg class="select-arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m4.5 6.2 3.5 3.6 3.5-3.6" />
+                </svg>
               </span>
-              <button id="btn-refresh-models" class="outline-button icon-button" type="button" aria-label="Refresh model list" title="Refresh model list">
-                <span class="material-symbols" aria-hidden="true">refresh</span>
+              <button id="btn-refresh-models" class="outline-button icon-button" type="button" aria-label="Refresh direct models" title="Refresh models">
+                <svg class="icon" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16.2 10a6.2 6.2 0 1 1-1.6-4.2M16.2 3.8v2.6h-2.6" />
+                </svg>
               </button>
             </div>
           </div>
@@ -231,26 +274,26 @@
             <span>Show all live provider models</span>
           </label>
           <button id="btn-test-provider" class="outline-button test-button" type="button">Test &amp; load models</button>
-          <p id="provider-note" class="field-note" role="status" aria-live="polite">Keys are stored locally in this profile and sent only to your chosen provider.</p>
+          <p id="provider-note" class="field-note" role="status" aria-live="polite">Direct keys stay in your local browser profile.</p>
         </section>
 
         <section class="settings-section browser-section" aria-labelledby="browser-heading">
           <div class="section-heading">
-            <h3 id="browser-heading">Netto browser</h3>
-            <span id="browser-state" class="section-state">Not connected</span>
+            <h3 id="browser-heading">Netto Agent Bridge</h3>
+            <span id="browser-state" class="section-state">Checking</span>
           </div>
           <label class="field">
-            <span>Agent address</span>
+            <span>Local Agent URL</span>
             <input id="agent-url-input" type="url" inputmode="url" value="http://127.0.0.1:47910" />
           </label>
           <div class="browser-tools-row">
-            <p id="browser-note" class="field-note" role="status" aria-live="polite">Auto-connects locally with zero tokens required.</p>
+            <p id="browser-note" class="field-note" role="status" aria-live="polite">Auto-connects locally with zero manual tokens.</p>
             <button id="btn-test-browser" class="outline-button" type="button">Reconnect</button>
           </div>
         </section>
 
         <footer class="dialog-footer">
-          <button id="btn-save-connections" class="primary-button" type="button">Save connections</button>
+          <button id="btn-save-connections" class="primary-button" type="button">Save &amp; close</button>
         </footer>
       </div>
     </dialog>

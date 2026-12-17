@@ -1,0 +1,43 @@
+# Copyright 2026 Netto Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+import("//tools/grit/grit_rule.gni")
+
+action("grit") {
+  script = "util/generate_grd.py"
+
+  inputs = [
+    "dist/index.html",
+    "dist/panel.css",
+    "dist/panel.js",
+    "dist/fonts/archivo-latin.woff2",
+    "dist/fonts/archivo-latin-ext.woff2",
+    "dist/fonts/inter-latin.woff2",
+    "dist/fonts/inter-latin-ext.woff2",
+    "dist/fonts/roboto-latin.woff2",
+    "dist/fonts/roboto-latin-ext.woff2",
+  ]
+
+  outputs = [ "$target_gen_dir/resources.grd" ]
+
+  args = [
+    rebase_path("dist", root_build_dir),
+    rebase_path("$target_gen_dir/resources.grd", root_build_dir),
+  ]
+}
+
+grit("generated_resources") {
+  source = "$target_gen_dir/resources.grd"
+  enable_input_discovery_for_gn_analyze = false
+  use_brotli = true
+  output_dir = "$target_gen_dir/resources"
+
+  outputs = [
+    "grit/netto_assistant_generated.h",
+    "grit/netto_assistant_generated_map.cc",
+    "grit/netto_assistant_generated_map.h",
+    "netto_assistant_generated.pak",
+  ]
+
+  deps = [ ":grit" ]
+}

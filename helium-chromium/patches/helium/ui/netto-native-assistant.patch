@@ -1,0 +1,432 @@
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+index 1826ef2..16ce1cc 100644
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -121,6 +121,7 @@
+ #define IDC_CTRL_S_SHORTCUT             34090
+ #define IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN 34091
+ #define IDC_TOGGLE_ZEN_MODE             34092
++#define IDC_SHOW_NETTO_ASSISTANT        34093
+ 
+ // Tab group Commands
+ #define IDC_ADD_NEW_TAB_TO_GROUP      34100
+diff --git a/chrome/app/chrome_dll.rc b/chrome/app/chrome_dll.rc
+index 52a663e..cde5d77 100644
+--- a/chrome/app/chrome_dll.rc
++++ b/chrome/app/chrome_dll.rc
+@@ -61,6 +61,7 @@ BEGIN
+     "A",            IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY,         VIRTKEY, SHIFT, ALT
+     "D",            IDC_FOCUS_LOCATION,         VIRTKEY, ALT
+     "L",            IDC_FOCUS_LOCATION,         VIRTKEY, CONTROL
++    "K",            IDC_SHOW_NETTO_ASSISTANT,   VIRTKEY, CONTROL, SHIFT
+     "L",            IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN, VIRTKEY, CONTROL, SHIFT
+     VK_F10,         IDC_FOCUS_MENU_BAR,         VIRTKEY
+     VK_MENU,        IDC_FOCUS_MENU_BAR,         VIRTKEY
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index d0bc8c7..98d16af 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -10696,6 +10696,9 @@ By installing Widevine, you agree to Google's terms of use. Helium is unable to
+       <message name="IDS_ACCNAME_APP_MENU" desc="The accessible name for the app menu button.">
+         Main Menu
+       </message>
++      <message name="IDS_NETTO_ASSISTANT_TITLE" desc="Title and tooltip for the native Netto Assistant side panel.">
++        Netto Assistant
++      </message>
+       <message name="IDS_ACCNAME_BOOKMARKS" desc="The accessible name for the Bookmarks toolbar.">
+         Bookmarks
+       </message>
+diff --git a/chrome/app/vector_icons/BUILD.gn b/chrome/app/vector_icons/BUILD.gn
+index 401de5b..278185e 100644
+--- a/chrome/app/vector_icons/BUILD.gn
++++ b/chrome/app/vector_icons/BUILD.gn
+@@ -224,6 +224,7 @@ aggregate_vector_icons("chrome_vector_icons") {
+     "my_location_filled.icon",
+     "my_location_old.icon",
+     "name_window_old.icon",
++    "netto_assistant.icon",
+     "navigate_home_chrome_refresh_old.icon",
+     "navigate_home_touch_old.icon",
+     "navigate_stop_chrome_refresh_old.icon",
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index bed1fe0..fd78469 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -2316,6 +2316,7 @@ source_set("browser") {
+     "//chrome/common",
+     "//chrome/common/request_header_integrity:buildflags",
+     "//components/helium_onboarding:generated_resources",
++    "//components/netto_assistant:generated_resources",
+     "//components/autofill/core/browser/ml_model/logging:mojo_bindings",
+     "//components/enterprise/connectors:mojom",
+     "//components/input",
+diff --git a/chrome/browser/favicon/favicon_utils.cc b/chrome/browser/favicon/favicon_utils.cc
+index 5670faf..43a1406 100644
+--- a/chrome/browser/favicon/favicon_utils.cc
++++ b/chrome/browser/favicon/favicon_utils.cc
+@@ -171,6 +171,8 @@ bool ShouldThemifyFavicon(GURL url) {
+          url.host() != chrome::kChromeUINetExportHost &&
+          url.host() != chrome::kChromeUINewTabHost &&
+          url.host() != chrome::kHeliumSetupHost &&
++         url.host() != chrome::kNettoWelcomeHost &&
++         url.host() != chrome::kNettoAssistantHost &&
+          url.host() != chrome::kChromeUIContextualTasksHost &&
+          url.host() != password_manager::kChromeUIPasswordManagerHost;
+ }
+diff --git a/chrome/browser/ui/accelerator_table.cc b/chrome/browser/ui/accelerator_table.cc
+index 31b6436..c640c1e 100644
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -66,6 +66,8 @@ constexpr AcceleratorMapping kAcceleratorMap[] = {
+     {ui::VKEY_G, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
+      IDC_FIND_PREVIOUS},
+     {ui::VKEY_L, ui::EF_PLATFORM_ACCELERATOR, IDC_FOCUS_LOCATION},
++    {ui::VKEY_K, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
++     IDC_SHOW_NETTO_ASSISTANT},
+     {ui::VKEY_L, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
+      IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN},
+     {ui::VKEY_T, ui::EF_PLATFORM_ACCELERATOR, IDC_NEW_TAB},
+diff --git a/chrome/browser/ui/actions/chrome_action_id.h b/chrome/browser/ui/actions/chrome_action_id.h
+index 56ce198..2812871 100644
+--- a/chrome/browser/ui/actions/chrome_action_id.h
++++ b/chrome/browser/ui/actions/chrome_action_id.h
+@@ -333,7 +333,7 @@
+ #define SIDE_PANEL_ACTION_IDS \
+   /* Side Panel items */ \
+   E(kActionSidePanelShowAboutThisSite) \
+-  E(kActionSidePanelShowAssistant) \
++  E(kActionSidePanelShowAssistant, IDC_SHOW_NETTO_ASSISTANT) \
+   E(kActionSidePanelShowBookmarks, IDC_SHOW_BOOKMARK_SIDE_PANEL) \
+   E(kActionSidePanelShowComments, IDC_SHOW_COMMENTS_SIDE_PANEL) \
+   E(kActionSidePanelShowCustomizeChrome, IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL) \
+diff --git a/chrome/browser/ui/browser_actions.cc b/chrome/browser/ui/browser_actions.cc
+index e30808d..420e10a 100644
+--- a/chrome/browser/ui/browser_actions.cc
++++ b/chrome/browser/ui/browser_actions.cc
+@@ -518,6 +518,12 @@ void BrowserActions::InitializeSidePanelActions() {
+   Profile* const profile = base::to_address(profile_);
+   BrowserWindowInterface* const bwi = base::to_address(bwi_);
+ 
++  root_action_item_->AddChild(
++      SidePanelAction(SidePanelEntryId::kAssistant, IDS_NETTO_ASSISTANT_TITLE,
++                      IDS_NETTO_ASSISTANT_TITLE, kNettoAssistantIcon,
++                      kActionSidePanelShowAssistant, bwi, true)
++          .SetAccelerator(GetAcceleratorForCommandId(IDC_SHOW_NETTO_ASSISTANT))
++          .Build());
+   root_action_item_->AddChild(
+       SidePanelAction(SidePanelEntryId::kBookmarks, IDS_BOOKMARK_MANAGER_TITLE,
+                       IDS_BOOKMARK_MANAGER_TITLE,
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+index 8ffc011..6e6d724 100644
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -1338,6 +1338,13 @@ void BrowserCommandController::HandleCommandWithDisposition(
+       BrowserUserEducationInterface::From(browser_)->NotifyNewBadgeFeatureUsed(
+           features::kSkillsAndExtensionsAppMenu);
+       break;
++    case IDC_SHOW_NETTO_ASSISTANT:
++      if (auto* side_panel_ui = SidePanelUI::From(browser_)) {
++        side_panel_ui->Toggle(
++            SidePanelEntryKey(SidePanelEntryId::kAssistant),
++            SidePanelOpenTrigger::kAppMenu);
++      }
++      break;
+     case IDC_SHOW_BOOKMARK_SIDE_PANEL:
+       SidePanelUI::From(browser_)->Show(SidePanelEntryId::kBookmarks,
+                                         SidePanelOpenTrigger::kAppMenu);
+@@ -2210,6 +2217,7 @@ void BrowserCommandController::InitCommandState() {
+   }
+ 
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_BOOKMARK_SIDE_PANEL, true);
++  command_updater_->UpdateCommandEnabled(IDC_SHOW_NETTO_ASSISTANT, true);
+ 
+   if (browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+     // Reading list commands.
+diff --git a/chrome/browser/ui/browser_window/internal/browser_window_features.cc b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+index 5fee87c..b7d161a 100644
+--- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+@@ -152,6 +152,7 @@
+ #include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
+ #include "chrome/browser/ui/views/sharing/sharing_window_controller.h"
+ #include "chrome/browser/ui/views/side_panel/bookmarks/bookmarks_side_panel_coordinator.h"
++#include "chrome/browser/ui/views/side_panel/netto_assistant/netto_assistant_side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator.h"
+@@ -913,6 +914,9 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
+   bookmarks_side_panel_coordinator_ =
+       GetUserDataFactory().CreateInstance<BookmarksSidePanelCoordinator>(
+           *browser, browser->GetUnownedUserDataHost(), *side_panel_registry_);
++  netto_assistant_side_panel_coordinator_ =
++      GetUserDataFactory().CreateInstance<NettoAssistantSidePanelCoordinator>(
++          *browser, browser->GetUnownedUserDataHost(), *side_panel_registry_);
+ 
+   // TODO(webium): Consider supporting additional side panels beyond reading
+   // list and bookmarks.
+@@ -1233,6 +1237,7 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
+   history_side_panel_coordinator_.reset();
+   history_clusters_side_panel_coordinator_.reset();
+   comments_side_panel_coordinator_.reset();
++  netto_assistant_side_panel_coordinator_.reset();
+   bookmarks_side_panel_coordinator_.reset();
+   // TODO(crbug.com/346148093): This logic should not be gated behind a
+   // conditional.
+diff --git a/chrome/browser/ui/browser_window/public/browser_window_features.h b/chrome/browser/ui/browser_window/public/browser_window_features.h
+index eabe9cc..d537813 100644
+--- a/chrome/browser/ui/browser_window/public/browser_window_features.h
++++ b/chrome/browser/ui/browser_window/public/browser_window_features.h
+@@ -36,6 +36,7 @@ class ActorUiWindowController;
+ class AvatarToolbarIphController;
+ class BookmarkBarController;
+ class BookmarksSidePanelCoordinator;
++class NettoAssistantSidePanelCoordinator;
+ class BookmarksServiceFeature;
+ class BreadcrumbManagerBrowserAgent;
+ 
+@@ -323,6 +324,8 @@ class BrowserWindowFeatures {
+   std::unique_ptr<BookmarksServiceFeature> bookmarks_service_feature_;
+   std::unique_ptr<BookmarksSidePanelCoordinator>
+       bookmarks_side_panel_coordinator_;
++  std::unique_ptr<NettoAssistantSidePanelCoordinator>
++      netto_assistant_side_panel_coordinator_;
+ 
+   // Listens for browser-related breadcrumb events to be added to crash reports.
+   std::unique_ptr<BreadcrumbManagerBrowserAgent>
+diff --git a/chrome/browser/ui/incognito_allowed_url.cc b/chrome/browser/ui/incognito_allowed_url.cc
+index 16f70e1..a744ecd 100644
+--- a/chrome/browser/ui/incognito_allowed_url.cc
++++ b/chrome/browser/ui/incognito_allowed_url.cc
+@@ -53,7 +53,8 @@ bool IsHostAllowedInIncognito(const GURL& url) {
+          host != chrome::kChromeUIHistoryHost &&
+          host != chrome::kChromeUIExtensionsHost &&
+          host != password_manager::kChromeUIPasswordManagerHost &&
+-         host != chrome::kHeliumSetupHost;
++         host != chrome::kHeliumSetupHost &&
++         host != chrome::kNettoWelcomeHost;
+ }
+ 
+ }  // namespace
+diff --git a/chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.cc b/chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.cc
+index a50ebdc..870cf9e 100644
+--- a/chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.cc
++++ b/chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.cc
+@@ -269,6 +269,12 @@ void PinnedToolbarActionsModel::MaybeMigrateExistingPinnedStates() {
+     UpdatePinnedState(kActionTtcToolbar, true);
+     pref_service_->SetBoolean(prefs::kTtcAutoPinnedMigration, true);
+   }
++  if (!pref_service_->GetBoolean(
++          prefs::kPinnedNettoAssistantMigrationComplete)) {
++    UpdatePinnedState(kActionSidePanelShowAssistant, true);
++    pref_service_->SetBoolean(
++        prefs::kPinnedNettoAssistantMigrationComplete, true);
++  }
+ }
+ 
+ const std::vector<actions::ActionId>&
+diff --git a/chrome/browser/ui/toolbar/toolbar_pref_names.cc b/chrome/browser/ui/toolbar/toolbar_pref_names.cc
+index 69ea470..ec9679c 100644
+--- a/chrome/browser/ui/toolbar/toolbar_pref_names.cc
++++ b/chrome/browser/ui/toolbar/toolbar_pref_names.cc
+@@ -14,6 +14,11 @@ namespace toolbar {
+ 
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+   base::ListValue default_pinned_actions;
++  const std::optional<std::string>& netto_assistant_action =
++      actions::ActionIdMap::ActionIdToString(kActionSidePanelShowAssistant);
++  if (netto_assistant_action.has_value()) {
++    default_pinned_actions.Append(netto_assistant_action.value());
++  }
+   const std::optional<std::string>& chrome_labs_action =
+       actions::ActionIdMap::ActionIdToString(kActionShowChromeLabs);
+   // ActionIdToStringMappings are not initialized in unit tests, therefore will
+@@ -46,6 +51,9 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(
+       prefs::kTtcAutoPinnedMigration, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
++  registry->RegisterBooleanPref(
++      prefs::kPinnedNettoAssistantMigrationComplete, false,
++      user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+ }
+ 
+ }  // namespace toolbar
+diff --git a/chrome/browser/ui/toolbar/toolbar_pref_names.h b/chrome/browser/ui/toolbar/toolbar_pref_names.h
+index 184c252..162613e 100644
+--- a/chrome/browser/ui/toolbar/toolbar_pref_names.h
++++ b/chrome/browser/ui/toolbar/toolbar_pref_names.h
+@@ -34,6 +34,10 @@ inline constexpr char kPinnedCastMigrationComplete[] =
+ inline constexpr char kTtcAutoPinnedMigration[] =
+     "toolbar.ttc_auto_pinned_migration";
+ 
++// Indicates whether the native Netto Assistant icon has been auto-pinned.
++inline constexpr char kPinnedNettoAssistantMigrationComplete[] =
++    "toolbar.pinned_netto_assistant_migration_complete";
++
+ }  // namespace prefs
+ 
+ namespace toolbar {
+diff --git a/chrome/browser/ui/views/side_panel/BUILD.gn b/chrome/browser/ui/views/side_panel/BUILD.gn
+index f924fbd..8aef002 100644
+--- a/chrome/browser/ui/views/side_panel/BUILD.gn
++++ b/chrome/browser/ui/views/side_panel/BUILD.gn
+@@ -11,6 +11,8 @@ source_set("side_panel") {
+   sources = [
+     "bookmarks/bookmarks_side_panel_coordinator.cc",
+     "bookmarks/bookmarks_side_panel_coordinator.h",
++    "netto_assistant/netto_assistant_side_panel_coordinator.cc",
++    "netto_assistant/netto_assistant_side_panel_coordinator.h",
+     "comments/comments_side_panel_coordinator.cc",
+     "comments/comments_side_panel_coordinator.h",
+     "extensions/extension_side_panel_action_item_util.cc",
+@@ -132,6 +134,7 @@ source_set("side_panel") {
+     "//chrome/browser/ui/views/toolbar",
+     "//chrome/browser/ui/webui:webui_util",
+     "//chrome/browser/ui/webui/side_panel/bookmarks",
++    "//chrome/browser/ui/webui/side_panel/netto_assistant",
+     "//chrome/browser/ui/webui/side_panel/comments",
+     "//chrome/browser/ui/webui/side_panel/history",
+     "//chrome/browser/ui/webui/side_panel/history_clusters",
+diff --git a/chrome/browser/ui/webui/BUILD.gn b/chrome/browser/ui/webui/BUILD.gn
+index d22269b..c8a2faa 100644
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -141,6 +141,7 @@ source_set("configs") {
+       "//chrome/browser/ui/webui/profile_internals",
+       "//chrome/browser/ui/webui/search_engine_choice",
+       "//chrome/browser/ui/webui/side_panel/bookmarks",
++      "//chrome/browser/ui/webui/side_panel/netto_assistant",
+       "//chrome/browser/ui/webui/side_panel/comments",
+       "//chrome/browser/ui/webui/side_panel/history",
+       "//chrome/browser/ui/webui/side_panel/history_clusters",
+diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+index 4aa4f20..ab56e7d 100644
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -133,6 +133,7 @@
+ #include "chrome/browser/ui/webui/search_engine_choice/search_engine_choice_ui.h"
+ #include "chrome/browser/ui/webui/settings/settings_ui.h"
+ #include "chrome/browser/ui/webui/side_panel/bookmarks/bookmarks_side_panel_ui.h"
++#include "chrome/browser/ui/webui/side_panel/netto_assistant/netto_assistant_ui.h"
+ #include "chrome/browser/ui/webui/side_panel/comments/comments_side_panel_ui.h"
+ #include "chrome/browser/ui/webui/side_panel/history/history_side_panel_ui.h"
+ #include "chrome/browser/ui/webui/side_panel/history_clusters/history_clusters_side_panel_ui.h"
+@@ -363,6 +364,7 @@ void RegisterChromeWebUIConfigs() {
+   map.AddWebUIConfig(std::make_unique<media_router::AccessCodeCastUIConfig>());
+   map.AddWebUIConfig(std::make_unique<AppServiceInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BookmarksSidePanelUIConfig>());
++  map.AddWebUIConfig(std::make_unique<NettoAssistantUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ColorPipelineInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<CommentsSidePanelUIConfig>());
+@@ -497,6 +499,7 @@ void RegisterChromeWebUIConfigs() {
+   map.AddWebUIConfig(std::make_unique<DefaultBrowserModalUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ManagedUserProfileNoticeUIConfig>());
+   map.AddWebUIConfig(std::make_unique<HeliumOnboardingPageConfig>());
++  map.AddWebUIConfig(std::make_unique<HeliumWelcomePageConfig>());
+   map.AddWebUIConfig(std::make_unique<ProfileCustomizationUIConfig>());
+   map.AddWebUIConfig(std::make_unique<ProfilePickerUIConfig>());
+   map.AddWebUIConfig(std::make_unique<SigninErrorUIConfig>());
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar.mojom b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar.mojom
+index 70b7230..ffc046d 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar.mojom
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar.mojom
+@@ -44,6 +44,7 @@ enum ActionId {
+   kContextualTasks,
+   kTtc,
+   kShowTabsFromOtherDevices,
++  kShowNettoAssistant,
+ };
+ 
+ // Unique identifiers for categories the actions can belong to.
+diff --git a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc
+index c09e3b7..cac8bc9 100644
+--- a/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc
++++ b/chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.cc
+@@ -84,6 +84,8 @@ ui::ImageModel CreatePaddedIcon(const ui::ImageModel& icon,
+ std::optional<side_panel::customize_chrome::mojom::ActionId>
+ MojoActionForChromeAction(actions::ActionId action_id) {
+   switch (action_id) {
++    case kActionSidePanelShowAssistant:
++      return side_panel::customize_chrome::mojom::ActionId::kShowNettoAssistant;
+     case kActionSidePanelShowBookmarks:
+       return side_panel::customize_chrome::mojom::ActionId::kShowBookmarks;
+     case kActionSidePanelShowHistoryCluster:
+@@ -152,6 +154,8 @@ MojoActionForChromeAction(actions::ActionId action_id) {
+ std::optional<actions::ActionId> ChromeActionForMojoAction(
+     side_panel::customize_chrome::mojom::ActionId action_id) {
+   switch (action_id) {
++    case side_panel::customize_chrome::mojom::ActionId::kShowNettoAssistant:
++      return kActionSidePanelShowAssistant;
+     case side_panel::customize_chrome::mojom::ActionId::kShowBookmarks:
+       return kActionSidePanelShowBookmarks;
+     case side_panel::customize_chrome::mojom::ActionId::kShowHistoryCluster:
+@@ -533,6 +537,8 @@ void CustomizeToolbarHandler::ListActions(ListActionsCallback callback) {
+         actions.push_back(std::move(mojo_action));
+       };
+ 
++  add_action(kActionSidePanelShowAssistant,
++             side_panel::customize_chrome::mojom::CategoryId::kTools);
+   add_action(kActionTabSearch,
+              side_panel::customize_chrome::mojom::CategoryId::kTools);
+   add_action(kActionSidePanelShowBookmarks,
+diff --git a/chrome/chrome_paks.gni b/chrome/chrome_paks.gni
+index 5d3512e..20e03f5 100644
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -501,12 +501,14 @@ template("chrome_extra_paks") {
+         "$root_gen_dir/chrome/default_browser_modal_resources.pak",
+         "$root_gen_dir/chrome/profile_picker_resources.pak",
+         "$root_gen_dir/components/helium_onboarding/resources/helium_onboarding_generated.pak",
++        "$root_gen_dir/components/netto_assistant/resources/netto_assistant_generated.pak",
+       ]
+       deps += [
+         "//chrome/browser/resources/default_browser/default_browser_modal:resources",
+         "//chrome/browser/resources/intro:resources",
+         "//chrome/browser/resources/signin/profile_picker:resources",
+         "//components/helium_onboarding:generated_resources",
++        "//components/netto_assistant:generated_resources",
+       ]
+     }
+ 
+diff --git a/chrome/common/webui_url_constants.cc b/chrome/common/webui_url_constants.cc
+index d24daaa..035f761 100644
+--- a/chrome/common/webui_url_constants.cc
++++ b/chrome/common/webui_url_constants.cc
+@@ -137,6 +137,8 @@ base::span<const base::cstring_view> ChromeURLHosts() {
+       kChromeUIProfileInternalsHost,
+       content::kChromeUIQuotaInternalsHost,
+       kHeliumSetupHost,
++      kNettoWelcomeHost,
++      kNettoAssistantHost,
+ #if !BUILDFLAG(IS_ANDROID)
+       kChromeUIWebUIToolbarHost,
+ #endif
+diff --git a/chrome/common/webui_url_constants.h b/chrome/common/webui_url_constants.h
+index 6f18c75..4e6ce56 100644
+--- a/chrome/common/webui_url_constants.h
++++ b/chrome/common/webui_url_constants.h
+@@ -509,6 +509,9 @@ inline constexpr char kChromeUIProfilePickerOmniboxEverywhereQuery[] =
+ inline constexpr char kChromeUIProfilePickerUrl[] = "chrome://profile-picker/";
+ inline constexpr char kHeliumSetupHost[] = "setup";
+ inline constexpr char kHeliumSetupURL[] = "chrome://setup";
++inline constexpr char kNettoWelcomeHost[] = "welcome";
++inline constexpr char kNettoAssistantHost[] = "assistant";
++inline constexpr char kNettoAssistantURL[] = "chrome://assistant/";
+ inline constexpr char kChromeUIHistorySyncOptinHost[] = "history-sync-optin";
+ inline constexpr char kChromeUIHistorySyncOptinLoadingPath[] = "loading";
+ inline constexpr char kChromeUIHistorySyncOptinURL[] =
+diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
+index 2fa8020..1a42869 100644
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -1425,6 +1425,10 @@
+    "META": {"sizes": {"includes": [48],}},
+     "includes": [7510],
+   },
++  "<(SHARED_INTERMEDIATE_DIR)/components/netto_assistant/resources.grd": {
++    "META": {"sizes": {"includes": [40]}},
++    "includes": [7560],
++  },
+   # END components/ section.
+ 
+   # START ios/ section.

@@ -1,3 +1,4 @@
+use crate::acp::{AcpChatRequest, AcpManager, AcpStreamEvent};
 use crate::bridge::{ActStep, NettoBridge};
 use crate::mcp::handle_mcp_request;
 use anyhow::Result;
@@ -5,18 +6,23 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
+use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures_util::stream::{self, Stream};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 #[derive(Clone)]
 struct AppState {
     bridge: Arc<NettoBridge>,
+    acp: Arc<AcpManager>,
     auth_token: Arc<str>,
 }
 
@@ -44,8 +50,7 @@ fn build_cors_layer() -> CorsLayer {
             let Ok(s) = origin.to_str() else {
                 return false;
             };
-            s.starts_with("chrome-extension://")
-                || s.starts_with("netto://")
+            is_trusted_browser_origin(s)
                 || extra_origins.iter().any(|allowed| allowed == s)
         }))
         .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
@@ -53,7 +58,11 @@ fn build_cors_layer() -> CorsLayer {
 }
 
 fn is_trusted_browser_origin(origin: &str) -> bool {
-    origin.starts_with("chrome-extension://") || origin.starts_with("netto://")
+    origin.starts_with("chrome-extension://")
+        || origin.starts_with("netto://")
+        || origin == "chrome://assistant"
+        || origin == "chrome://setup"
+        || origin == "chrome://welcome"
 }
 
 async fn require_auth(
@@ -113,15 +122,24 @@ async fn require_auth(
         .into_response()
 }
 
-pub fn build_router(bridge: Arc<NettoBridge>, auth_token: String) -> Router {
+pub fn build_router_with_acp(
+    bridge: Arc<NettoBridge>,
+    acp: Arc<AcpManager>,
+    auth_token: String,
+) -> Router {
     let state = AppState {
         bridge,
+        acp,
         auth_token: Arc::from(auth_token),
     };
 
     Router::new()
         .route("/health", get(health))
         .route("/api/status", get(api_status))
+        .route("/api/acp/providers", get(api_acp_providers))
+        .route("/api/acp/chat", post(api_acp_chat))
+        .route("/api/acp/cancel", post(api_acp_cancel))
+        .route("/api/acp/reset", post(api_acp_reset))
         .route("/api/tabs", get(api_tabs))
         .route("/api/tabs/open", post(api_open_tab))
         .route("/api/tabs/switch", post(api_switch_tab))
@@ -144,21 +162,107 @@ pub fn build_router(bridge: Arc<NettoBridge>, auth_token: String) -> Router {
         .with_state(state)
 }
 
+#[cfg(test)]
+pub fn build_router(bridge: Arc<NettoBridge>, auth_token: String) -> Router {
+    let acp = AcpManager::new(bridge.cdp_port());
+    build_router_with_acp(bridge, acp, auth_token)
+}
+
 pub async fn run_http_server(
     bridge: Arc<NettoBridge>,
     port: u16,
     auth_token: String,
 ) -> Result<()> {
-    let app = build_router(bridge, auth_token.clone());
+    let acp = AcpManager::new(bridge.cdp_port());
+    // Warm up T3-compatible ACP providers (Antigravity, OpenCode, Codex, Claude) in the background
+    let acp_warm = Arc::clone(&acp);
+    tokio::spawn(async move {
+        let providers = acp_warm.list_providers(true).await;
+        let ready: Vec<&str> = providers
+            .iter()
+            .filter(|p| p.ready)
+            .map(|p| p.id.as_str())
+            .collect();
+        tracing::info!("ACP providers ready: {:?}", ready);
+    });
+
+    let app = build_router_with_acp(bridge, acp, auth_token.clone());
+
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     if auth_token.is_empty() {
-        tracing::info!("netto-agent listening on http://{addr} (local auto-connect enabled)");
+        tracing::info!("netto-agent listening on http://{addr} (local auto-connect + ACP enabled)");
     } else {
-        tracing::info!("netto-agent listening on http://{addr} (local auto-connect + Bearer token enabled)");
+        tracing::info!("netto-agent listening on http://{addr} (local auto-connect + ACP + Bearer token enabled)");
     }
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+#[derive(Deserialize, Default)]
+struct ProvidersQuery {
+    #[serde(default)]
+    refresh: Option<u8>,
+}
+
+async fn api_acp_providers(
+    State(state): State<AppState>,
+    Query(q): Query<ProvidersQuery>,
+) -> Json<Value> {
+    let refresh = q.refresh.unwrap_or(0) > 0;
+    let providers = state.acp.list_providers(refresh).await;
+    Json(json!({
+        "ok": true,
+        "providers": providers
+    }))
+}
+
+async fn api_acp_chat(
+    State(state): State<AppState>,
+    Json(req): Json<AcpChatRequest>,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let rx = state.acp.start_chat_stream(req);
+    let stream = stream::unfold(rx, |mut rx| async move {
+        let ev = rx.recv().await?;
+        let ev_name = match &ev {
+            AcpStreamEvent::Status { .. } => "status",
+            AcpStreamEvent::Thought { .. } => "thought",
+            AcpStreamEvent::Delta { .. } => "delta",
+            AcpStreamEvent::Tool { .. } => "tool",
+            AcpStreamEvent::Usage { .. } => "usage",
+            AcpStreamEvent::Done { .. } => "done",
+            AcpStreamEvent::Error { .. } => "error",
+        };
+        let data = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());
+        Some((Ok(Event::default().event(ev_name).data(data)), rx))
+    });
+
+    Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(10))
+            .text("ping"),
+    )
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct ConvReq {
+    #[serde(default = "default_conv")]
+    conversation_id: String,
+}
+
+fn default_conv() -> String {
+    "default".to_string()
+}
+
+async fn api_acp_cancel(State(state): State<AppState>, Json(req): Json<ConvReq>) -> Json<Value> {
+    state.acp.cancel_conversation(&req.conversation_id).await;
+    Json(json!({ "ok": true }))
+}
+
+async fn api_acp_reset(State(state): State<AppState>, Json(req): Json<ConvReq>) -> Json<Value> {
+    state.acp.reset_conversation(&req.conversation_id).await;
+    Json(json!({ "ok": true }))
 }
 
 async fn health() -> Json<Value> {

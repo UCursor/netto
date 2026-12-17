@@ -1,0 +1,23 @@
+# Copyright 2026 Netto Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+assert(!is_android)
+
+source_set("netto_assistant") {
+  public = [ "netto_assistant_ui.h" ]
+  sources = [ "netto_assistant_ui.cc" ]
+  public_deps = [
+    "//chrome/browser/ui/webui/top_chrome",
+    "//content/public/browser",
+  ]
+  deps = [
+    "//base",
+    "//chrome/app:command_ids",
+    "//chrome/browser/profiles:profile",
+    "//chrome/common",
+    "//components/netto_assistant:generated_resources",
+    "//content/public/common",
+    "//services/network/public/mojom",
+    "//ui/webui",
+  ]
+}

@@ -27,7 +27,7 @@
     "128": "icons/assistant-128.png"
   },
   "action": {
-    "default_title": "Netto Assistant (Ctrl+Shift+L)",
+    "default_title": "Netto Assistant (Ctrl+Shift+K)",
     "default_icon": {
       "16": "icons/assistant-16.png",
       "48": "icons/assistant-48.png"
@@ -42,8 +42,8 @@
   "commands": {
     "_execute_action": {
       "suggested_key": {
-        "default": "Ctrl+Shift+L",
-        "mac": "Command+Shift+L"
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
       },
       "description": "Toggle Netto Assistant Side Panel"
     }

@@ -70,6 +70,10 @@ impl NettoBridge {
         })
     }
 
+    pub fn cdp_port(&self) -> u16 {
+        self.cdp.port()
+    }
+
     pub fn subscribe(&self) -> broadcast::Receiver<AgentEvent> {
         self.events_tx.subscribe()
     }

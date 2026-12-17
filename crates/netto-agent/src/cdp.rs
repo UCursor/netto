@@ -35,9 +35,13 @@ pub struct CdpSession {
 
 impl CdpSession {
     pub async fn connect(ws_url: &str, on_takeover: Option<TakeoverCallback>) -> Result<Self> {
-        let (ws_stream, _) = connect_async(ws_url)
-            .await
-            .with_context(|| format!("Failed to connect CDP WebSocket: {ws_url}"))?;
+        let (ws_stream, _) = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            connect_async(ws_url),
+        )
+        .await
+        .map_err(|_| anyhow!("Timed out connecting CDP WebSocket: {ws_url}"))?
+        .with_context(|| format!("Failed to connect CDP WebSocket: {ws_url}"))?;
 
         let (mut write, mut read) = ws_stream.split();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
@@ -184,11 +188,17 @@ impl CdpPool {
         Self {
             cdp_port,
             http: reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(5))
+                .no_proxy()
+                .connect_timeout(std::time::Duration::from_millis(600))
+                .timeout(std::time::Duration::from_secs(2))
                 .build()
                 .expect("reqwest client"),
             sessions: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub fn port(&self) -> u16 {
+        self.cdp_port
     }
 
     pub async fn list_targets(&self) -> Result<Vec<CdpTarget>> {

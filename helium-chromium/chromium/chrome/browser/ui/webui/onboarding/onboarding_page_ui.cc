@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/webui/onboarding/onboarding_page_ui.h"
 
+#include <string>
+#include <string_view>
+
 #include "base/feature_list.h"
 #include "base/strings/strcat.h"
 #include "build/build_config.h"
@@ -32,8 +35,13 @@ HeliumOnboardingPage::HeliumOnboardingPage(content::WebUI* web_ui)
   content::BrowserContext* browser_context =
       web_ui->GetWebContents()->GetBrowserContext();
   Profile* profile = Profile::FromBrowserContext(browser_context);
+  const std::string_view host =
+      web_ui->GetWebContents()->GetVisibleURL().host() ==
+              chrome::kNettoWelcomeHost
+          ? std::string_view(chrome::kNettoWelcomeHost)
+          : std::string_view(chrome::kHeliumSetupHost);
   content::WebUIDataSource* source =
-      content::WebUIDataSource::CreateAndAdd(profile, chrome::kHeliumSetupHost);
+      content::WebUIDataSource::CreateAndAdd(profile, std::string(host));
 
   webui::SetupWebUIDataSource(source, kHeliumOnboardingGenerated,
                               IDR_HELIUM_ONBOARDING_INDEX_HTML);

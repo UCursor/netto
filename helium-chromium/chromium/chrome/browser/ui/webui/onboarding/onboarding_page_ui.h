@@ -19,6 +19,14 @@ class HeliumOnboardingPageConfig
   }
 };
 
+class HeliumWelcomePageConfig
+    : public content::DefaultWebUIConfig<HeliumOnboardingPage> {
+ public:
+  HeliumWelcomePageConfig()
+      : DefaultWebUIConfig(content::kChromeUIScheme, chrome::kNettoWelcomeHost) {
+  }
+};
+
 class HeliumOnboardingPage : public content::WebUIController {
  public:
   explicit HeliumOnboardingPage(content::WebUI* web_ui);

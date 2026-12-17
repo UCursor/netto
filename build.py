@@ -14,11 +14,18 @@ Helium build script for Windows
 
 import argparse
 import shutil
+import subprocess
 import time
 
 from scripts import DOWNLOAD_CACHE, HELIUM_REPO, OUT_DIR, SOURCE_TREE, gn, remoteexec, source
 from scripts.toolchain import make_tmp_paths
 from _common import USE_REGISTRY, ExtractorEnum
+
+# Patches added after an earlier CI checkpoint that must also be applied when
+# resuming from a cached Chromium build tree.
+_RESUMED_INCREMENTAL_PATCHES = [
+    'helium/ui/netto-native-assistant.patch',
+]
 
 # CI jobs on GitHub-hosted runners have a 3-hour timeout per stage.
 # Stop compiling at 2.2 hours so the stage has plenty of time to zip and upload artifacts.
@@ -126,6 +133,7 @@ def main():
     args = parse_args()
 
     # In CI, later stages resume from the previous stage's build tree.
+    need_gn_regen = False
     if not args.ci or not (SOURCE_TREE / 'BUILD.gn').exists():
         prepare_source(args)
     else:
@@ -140,11 +148,39 @@ def main():
                 dst_file.parent.mkdir(parents=True, exist_ok=True)
                 dst_file.write_bytes(new_bytes)
                 print(f"Synced updated overlay file into resumed tree: {rel}")
+                if rel.suffix in {'.gn', '.gni', '.grd', '.grdp', '.icon', '.mojom'}:
+                    need_gn_regen = True
+
+        # Apply any newly added Netto patches once into the resumed tree.
+        patch_bin = SOURCE_TREE / 'third_party/git/usr/bin/patch.exe'
+        ledger_path = SOURCE_TREE / '.netto_applied_patches'
+        applied_set = set()
+        if ledger_path.exists():
+            applied_set = {
+                line.strip()
+                for line in ledger_path.read_text(encoding='utf-8').splitlines()
+                if line.strip()
+            }
+        for rel_patch in _RESUMED_INCREMENTAL_PATCHES:
+            if rel_patch in applied_set:
+                continue
+            patch_path = HELIUM_REPO / 'patches' / rel_patch
+            if not patch_path.exists():
+                continue
+            print(f"Applying incremental patch into resumed tree: {rel_patch}")
+            subprocess.run(
+                [str(patch_bin), '-p1', '--batch', '--forward', '--no-backup-if-mismatch', '-i', str(patch_path)],
+                cwd=SOURCE_TREE,
+                check=True,
+            )
+            applied_set.add(rel_patch)
+            ledger_path.write_text('\n'.join(sorted(applied_set)) + '\n', encoding='utf-8')
+            need_gn_regen = True
 
     if not args.ci or not OUT_DIR.exists():
         gn.write_args(args.arm, args.dev)
 
-    if not args.ci or not (OUT_DIR / 'build.ninja').exists():
+    if not args.ci or not (OUT_DIR / 'build.ninja').exists() or need_gn_regen:
         gn.gen()
 
     timeout = None
